@@ -6,7 +6,7 @@ import { TranslateError, toErrorReply } from '../extension/shared/errors.js';
 import { LANGUAGE_CODES, normalizeLanguage } from '../extension/shared/languages.js';
 import { Budget, Cooldown, Limiter, Pacer } from '../extension/worker/flow.js';
 import { googleTranslate } from '../extension/worker/google.js';
-import { NativeClient } from '../extension/worker/native.js';
+import { NativeClient, needsSetup } from '../extension/worker/native.js';
 import { Settings, Usage, billingMonth, cleanSettings, defaultSettings } from '../extension/worker/store.js';
 import { CLAUDE_LIMITS, Translator, cleanSegmentsRequest, cleanTextRequest, pack } from '../extension/worker/translator.js';
 import { FakeStorage } from './ext-fakes.mjs';
@@ -43,11 +43,23 @@ test('stored settings are kept whatever the browser language is; unknown ones ar
   const storage = new FakeStorage();
   storage.data = { settings: { primary: 'fr', secondary: 'ja', oldSetting: 'fr', theme: 'dark', showIcon: false, monthlyLimit: 5 }, googleKey: 'AIzaKept_123' };
   const settings = new Settings(storage, undefined, 'de');
-  const expected = { primary: 'fr', secondary: 'ja', theme: 'dark', showIcon: false, checkUpdates: true, monthlyLimit: 5 };
+  const expected = { primary: 'fr', secondary: 'ja', theme: 'dark', showIcon: false, checkUpdates: true, autoClaude: false, monthlyLimit: 5 };
   assert.deepEqual(await settings.get(), expected);
   await settings.update({ theme: 'light' });
   assert.deepEqual(storage.data.settings, { ...expected, theme: 'light' });
   assert.equal(await settings.getKey(), 'AIzaKept_123');
+});
+
+test('Claude translates automatically only when the user turned that on', async () => {
+  const settings = new Settings(new FakeStorage(), undefined, 'es');
+  assert.equal((await settings.get()).autoClaude, false);
+  for (const value of ['yes', 1, null]) assert.equal((await settings.update({ autoClaude: value })).autoClaude, false);
+  assert.equal((await settings.update({ autoClaude: true })).autoClaude, true);
+});
+
+test('only a connection that is known to be missing stops automatic requests', () => {
+  for (const state of ['HOST_MISSING', 'HOST_FORBIDDEN', 'CLAUDE_NOT_FOUND']) assert.equal(needsSetup(state), true, state);
+  for (const state of [undefined, 'OK', 'HOST_OUTDATED', 'HOST_STOPPED', 'CLAUDE_NOT_LOGGED_IN']) assert.equal(needsSetup(state), false, state);
 });
 
 test('settings saved at the same time do not overwrite each other', async () => {

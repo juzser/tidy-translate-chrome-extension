@@ -52,6 +52,9 @@
     element.setAttribute('aria-label', label);
   }
 
+  /** The engine that improves on Google's text. Which one it is should matter only here and in the messages (docs/PROVIDERS.md). */
+  const AI = 'claude';
+
   let root; // the element in the shadow root that holds everything
   let config;
   let t;
@@ -154,15 +157,20 @@
       this.request = { text, context, source: undefined, target: undefined };
       this.anchor = anchor;
       this.keyboard = keyboard;
+      this.engine = engine; // the one whose text is wanted in the end
+      this.isAutomatic = engine === 'google' && config.autoAi; // Google and the AI start together
+      this.choseGoogle = false; // the user prefers Google's text in this bubble
+      this.runs = {}; // per engine, while it works: { port } or, during a rate limit, { timer, end }
       this.results = {}; // per engine, for the chosen languages
+      this.errors = {}; // per engine
       this.shown = null; // the result whose text is visible
-      this.error = null;
+      this.error = null; // the error that is visible
       this.build();
-      this.translate(engine);
+      this.translate();
     }
 
     build() {
-      this.slot = el('button', { className: 'slot', onclick: () => this.useClaude(), onpointerenter: () => this.warm() });
+      this.slot = el('button', { className: 'slot', onclick: () => this.useAi(), onpointerenter: () => this.warm() });
       this.content = el('div', { className: 'content', 'aria-live': 'polite' });
       this.more = el('button', { className: 'slot more', label: t('more'), 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onclick: () => this.togglePanel() }, icon('dots'));
       this.box = el('div', { className: 'bubble', role: 'dialog', 'aria-label': t('bubble'), onmousedown: keepFocus }, this.slot, this.content, this.more);
@@ -192,29 +200,57 @@
 
     // ---- Translating ----
 
+    /** Google may still be at work after the AI answered; nobody waits for that. */
     get isWorking() {
-      return Boolean(this.port || this.timer);
+      return this.engine in this.runs;
     }
 
-    useClaude() {
-      if (this.engine !== 'claude' || (this.error && !this.isWorking)) this.translate('claude');
+    /** Starts from the beginning, after opening, a change of language or an error. */
+    translate() {
+      this.stop(...Object.keys(this.runs));
+      this.errors = {};
+      this.error = null;
+      if (this.isAutomatic && !this.choseGoogle) {
+        this.engine = AI;
+        this.start('google');
+      }
+      this.start(this.engine);
+    }
+
+    useAi() {
+      if (this.engine !== AI) {
+        this.choseGoogle = false;
+        this.use(AI);
+      } else if (this.error && !this.isWorking) this.translate();
+    }
+
+    useGoogle() {
+      this.choseGoogle = true;
+      this.stop(AI);
+      this.use('google');
+    }
+
+    use(engine) {
+      if (!this.isAutomatic) this.stop(this.engine);
+      if (!this.hasWholeText) this.content.replaceChildren();
+      this.engine = engine;
+      this.error = null;
+      delete this.errors[engine];
+      if (this.results[engine]) this.showResult(this.results[engine]);
+      else if (this.isWorking) this.render();
+      else this.start(engine, { isAsked: true });
+    }
+
+    /** Whether the visible text is an answer for the chosen languages, and not a part of one. */
+    get hasWholeText() {
+      return this.shown !== null && !this.error && Object.values(this.results).includes(this.shown);
     }
 
     /** Starts the CLI while the pointer is on its way, which saves about a second. */
     warm() {
-      if (this.warmed || this.engine === 'claude') return;
+      if (this.warmed || this.engine === AI) return;
       this.warmed = true;
       CTE.ask({ type: 'warm' }).catch(() => {});
-    }
-
-    translate(engine) {
-      this.cancel();
-      this.engine = engine;
-      this.error = null;
-      this.attempt = 0;
-      const known = this.results[engine];
-      if (known) this.showResult(known);
-      else this.send();
     }
 
     changeLanguage(which, code) {
@@ -223,78 +259,97 @@
       // Giving one side the language of the other frees the other side.
       if (source && source === target) this.request[which === 'source' ? 'target' : 'source'] = undefined;
       this.results = {};
-      this.translate(this.engine);
+      this.translate();
     }
 
-    send() {
+    /** `isAsked`: the user pressed something for this very request. */
+    start(engine, { attempt = 0, isAsked = false } = {}) {
       let port;
       try {
         port = chrome.runtime.connect({ name: 'text' });
       } catch {
-        return this.showError({ code: 'RELOAD_PAGE' });
+        return this.onError(engine, { code: 'RELOAD_PAGE' }, { attempt, isAsked });
       }
-      this.port = port;
+      const run = { port };
+      this.runs[engine] = run;
       this.render();
-      const { engine } = this;
       let text = '';
       port.onMessage.addListener((message) => {
-        if (this.port !== port) return;
+        if (this.runs[engine] !== run) return;
         if (message.type === 'delta') {
           text += message.text;
+          // Half a sentence is better than nothing, but not better than Google's whole text.
+          if (this.isAutomatic && (this.results.google || this.runs.google)) return;
+          this.shown = null;
           this.showText(splitSenses(this.request.text, text).text);
           return;
         }
-        this.port = null;
+        delete this.runs[engine];
         port.disconnect();
-        if (message.type === 'done') {
-          this.results[engine] = message;
-          this.showResult(message);
-        } else {
-          this.onError(message);
-        }
+        if (message.type === 'done') this.onResult(engine, message);
+        else if (message.type === 'skipped') this.fallBack();
+        else this.onError(engine, message, { attempt, isAsked });
       });
       port.onDisconnect.addListener(() => {
         void chrome.runtime.lastError;
-        if (this.port !== port) return;
-        this.port = null;
-        this.onError({ code: chrome.runtime?.id ? 'DISCONNECTED' : 'RELOAD_PAGE' });
+        if (this.runs[engine] !== run) return;
+        delete this.runs[engine];
+        this.onError(engine, { code: chrome.runtime?.id ? 'DISCONNECTED' : 'RELOAD_PAGE' }, { attempt, isAsked });
       });
-      port.postMessage({ ...this.request, engine });
+      port.postMessage({ ...this.request, engine, automatic: engine === AI && this.isAutomatic && !isAsked });
     }
 
-    onError(error) {
+    onResult(engine, result) {
+      this.results[engine] = result;
+      if (engine === this.engine) {
+        if (this.runs.google?.timer) this.stop('google'); // not sent yet, and no longer needed
+        this.showResult(result);
+      } else if (!this.results[this.engine]) this.showResult(result);
+    }
+
+    onError(engine, error, { attempt, isAsked }) {
       // Chrome may stop the service worker at any time; asking once more starts it again.
-      if (error.code === 'DISCONNECTED' && this.attempt++ === 0) return this.send();
-      if (error.code === 'RATE_LIMITED' && error.retryAfterMs <= 60_000 && this.attempt++ < 3) return this.waitAndRetry(error.retryAfterMs);
-      this.showError(error);
+      if (error.code === 'DISCONNECTED' && attempt === 0) return this.start(engine, { attempt: 1, isAsked });
+      if (error.code === 'RATE_LIMITED' && error.retryAfterMs <= 60_000 && attempt < 3) return this.waitAndRetry(engine, error.retryAfterMs, { attempt: attempt + 1, isAsked });
+      this.errors[engine] = error;
+      if (!this.isAutomatic) this.showError(error);
+      else if (engine === AI) this.fallBack();
+      else if (this.engine === 'google') this.showError(CTE.usefulError(error, this.errors[AI]));
+      else if (this.isWorking) this.render(); // the AI is still at it
     }
 
-    waitAndRetry(ms) {
-      const end = Date.now() + ms;
-      const label = el('div', { className: 'quiet' });
-      const tick = () => {
-        const left = Math.ceil((end - Date.now()) / 1000);
-        if (left > 0) {
-          label.textContent = t('waitingSeconds', left);
-          return;
-        }
-        clearInterval(this.timer);
-        this.timer = undefined;
+    /** No text from the AI: Google's is shown, or awaited, or what went wrong. */
+    fallBack() {
+      this.engine = 'google';
+      const { google } = this.results;
+      if (google) this.showResult(google);
+      else if (this.isWorking) this.render();
+      else if (this.errors.google) this.showError(CTE.usefulError(this.errors.google, this.errors[AI]));
+      else this.start('google');
+    }
+
+    waitAndRetry(engine, ms, { attempt, isAsked }) {
+      const run = { end: Date.now() + ms };
+      run.timer = setInterval(() => {
+        if (Date.now() < run.end) return this.showStatus();
+        this.stop(engine);
+        this.start(engine, { attempt, isAsked });
+      }, 500);
+      this.runs[engine] = run;
+      if (engine === this.engine) {
         this.shown = null;
-        this.send();
-      };
-      this.timer = setInterval(tick, 500);
-      tick();
+        this.content.replaceChildren();
+      }
       this.render();
-      this.content.replaceChildren(label);
     }
 
-    cancel() {
-      clearInterval(this.timer);
-      this.timer = undefined;
-      const { port } = this;
-      this.port = null;
-      port?.disconnect();
+    stop(...engines) {
+      for (const engine of engines) {
+        const run = this.runs[engine];
+        delete this.runs[engine];
+        clearInterval(run?.timer);
+        run?.port?.disconnect();
+      }
     }
 
     // ---- What is shown ----
@@ -306,8 +361,22 @@
       this.move();
     }
 
+    /** The line shown while there is no text yet. */
+    showStatus() {
+      if (!this.isWorking || this.content.querySelector('.text')) return;
+      const { end } = this.runs[this.engine];
+      const text = end ? t('waitingSeconds', Math.max(1, Math.ceil((end - Date.now()) / 1000)))
+        : t(this.engine === AI && !this.runs.google ? 'claudeWorking' : 'translating');
+      const current = this.content.querySelector('.quiet');
+      if (current?.textContent === text) return;
+      if (current) current.textContent = text;
+      else this.content.replaceChildren(el('div', { className: 'quiet', role: 'status', text }));
+      this.move();
+    }
+
     showResult(result) {
       this.shown = result;
+      this.error = null;
       this.showText(splitSenses(this.request.text, result.text).text, result.target);
       this.content.scrollTop = 0;
       this.render();
@@ -318,7 +387,7 @@
       const { code } = error;
       const press = (text, onclick) => el('button', { text, onclick });
       const settings = (section, text) => press(text, () => CTE.ask({ type: 'open-options', section }).catch(() => {}));
-      let action = press(t('retry'), () => this.translate(this.engine));
+      let action = press(t('retry'), () => this.translate());
       if (code === 'NO_KEY') action = settings('key', t('addKey'));
       else if (['BAD_KEY', 'KEY_RESTRICTED', 'API_DISABLED', 'BILLING', 'FORBIDDEN', 'LIMIT_REACHED'].includes(code)) action = settings('key', t('openSettings'));
       else if (['HOST_MISSING', 'HOST_FORBIDDEN', 'CLAUDE_NOT_FOUND'].includes(code)) action = settings('claude', t('setUp'));
@@ -327,21 +396,25 @@
       this.render();
     }
 
+    /** Why there is only Google's text although the AI was asked. */
+    get aiError() {
+      return this.isAutomatic && this.engine === 'google' && !this.error ? this.errors[AI] : undefined;
+    }
+
     /** Brings the icon and the popover in line with the state; the text has its own functions. */
     render() {
-      const { engine, isWorking, error } = this;
-      const byClaude = engine === 'claude';
+      const { isWorking, error, aiError } = this;
+      const byAi = this.engine === AI;
       this.box.setAttribute('aria-busy', String(isWorking));
-      if (isWorking && !this.content.querySelector('.text')) {
-        this.content.replaceChildren(el('div', { className: 'quiet', role: 'status', text: t(byClaude ? 'claudeWorking' : 'translating') }));
-      }
-      const look = isWorking ? (byClaude ? icon('claude', { className: 'pulse' }) : icon('spinner', { className: 'spin' }))
-        : error ? icon('warn') : icon(byClaude ? 'claude' : 'translate');
+      this.showStatus();
+      const look = isWorking ? (byAi ? icon('claude', { className: 'pulse' }) : icon('spinner', { className: 'spin' }))
+        : error ? icon('warn') : icon(byAi ? 'claude' : 'translate');
       this.slot.replaceChildren(look);
-      this.slot.classList.toggle('claude', byClaude && !error);
+      this.slot.classList.toggle('claude', byAi && !error);
       this.slot.classList.toggle('failed', Boolean(error) && !isWorking);
-      this.slot.disabled = byClaude && !error;
-      setLabel(this.slot, !byClaude || error ? t('withClaude') : t(isWorking ? 'claudeWorking' : 'fromClaude'));
+      this.slot.classList.toggle('ai-failed', Boolean(aiError) && !isWorking);
+      this.slot.disabled = byAi && !error;
+      setLabel(this.slot, aiError ? t('aiFailed', t(`short_${aiError.code}`)) : !byAi || error ? t('withClaude') : t(isWorking ? 'claudeWorking' : 'fromClaude'));
       if (this.panel) this.fillPanel();
       this.move();
     }
@@ -388,9 +461,10 @@
     fillPanel() {
       const { primary, secondary, languages } = config;
       const { source, target, text } = this.request;
-      const { shown, error, isWorking } = this;
+      const { shown, error, aiError, isWorking } = this;
       const focused = this.panel.querySelector(':focus')?.dataset.name;
-      const result = !error && !isWorking ? shown : null;
+      const result = !error && (this.isAutomatic ? this.hasWholeText : !isWorking) ? shown : null;
+      const problems = error && !isWorking ? new Set([error, ...Object.values(this.errors)]) : aiError ? [aiError] : [];
       const detected = source ?? shown?.detected ?? null;
       const current = target ?? shown?.target ?? (detected === primary ? secondary : primary);
       const byName = languages.map((code) => ({ value: code, text: languageName(code) })).sort((a, b) => a.text.localeCompare(b.text));
@@ -411,7 +485,7 @@
       const { senses } = result ? splitSenses(text, result.text) : { senses: '' };
 
       this.panel.replaceChildren(
-        ...(error && !isWorking ? [el('section', { className: 'explain', text: t(`error_${error.code}`) })] : []),
+        ...[...problems].map(({ code }) => el('section', { className: 'explain', text: t(`error_${code}`) })),
         ...(senses ? [el('section', {}, el('div', { className: 'senses', dir: 'auto', lang: result.target, text: senses }))] : []),
         el('section', {}, el('h2', { text: t('original') }), el('div', { className: 'original', dir: 'auto', lang: detected ?? '', text })),
         el('section', { className: 'languages' },
@@ -421,7 +495,7 @@
         el('div', { className: 'menu' },
           ...(other ? [press('swap', 'swap', t('useTarget', languageName(other)), () => this.changeLanguage('target', other))] : []),
           press('copy', 'copy', t('copy'), () => this.copy(), !result),
-          this.engine === 'claude' ? press('engine', 'translate', t('withGoogle'), () => this.translate('google')) : press('engine', 'claude', t('withClaude'), () => this.translate('claude')),
+          this.engine === AI ? press('engine', 'translate', t('withGoogle'), () => this.useGoogle()) : press('engine', 'claude', t(aiError ? 'aiRetry' : 'withClaude'), () => this.useAi()),
           press('settings', 'settings', t('openSettings'), () => CTE.ask({ type: 'open-options' }).catch(() => {}))),
       );
       if (focused) (this.panel.querySelector(`[data-name="${focused}"]:not(:disabled)`) ?? this.panel.querySelector('select')).focus();
@@ -440,7 +514,7 @@
     }
 
     destroy() {
-      this.cancel();
+      this.stop(...Object.keys(this.runs));
       this.resize.disconnect();
       const hadFocus = this.box.matches(':focus-within') || this.panel?.matches(':focus-within');
       this.boxFloat.remove();
@@ -464,14 +538,16 @@
 
   let bubble = null;
 
-  /** `keyboard`: the same shortcut again, for the same text, asks Claude. */
+  /** `keyboard`: the same shortcut again, for the same text, asks the AI. */
   async function open(request) {
-    if (bubble && request.keyboard && bubble.request.text === request.text) return bubble.useClaude();
+    const isSame = () => bubble && request.keyboard && bubble.request.text === request.text;
+    if (isSame()) return bubble.useAi();
     try {
       await prepare();
     } catch {
       return; // the extension was updated or removed; the page has to be reloaded
     }
+    if (isSame()) return; // pressed twice in a moment
     hideIcon();
     close();
     mount(request.parent);
@@ -504,5 +580,5 @@
     else placeButton();
   }, { signal: CTE.life.signal });
 
-  CTE.bubble = { open, close, back, enter, useClaude: () => bubble?.useClaude(), isOpen: () => bubble !== null, showIcon, hideIcon, hasIcon: () => button !== undefined };
+  CTE.bubble = { open, close, back, enter, useAi: () => bubble?.useAi(), isOpen: () => bubble !== null, showIcon, hideIcon, hasIcon: () => button !== undefined };
 })();

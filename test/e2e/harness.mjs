@@ -210,7 +210,7 @@ async function contentView(context, page) {
       const text = (selector) => root.querySelector(selector)?.textContent ?? null;
       return { text: text('.text'), quiet: text('.quiet'), problem: text('.problem span'), action: text('.problem button'), busy: box.getAttribute('aria-busy') === 'true',
         icon: box.querySelector('.slot').title, claude: box.querySelector('.slot').classList.contains('claude'), panel: Boolean(root.querySelector('.panel')),
-        panelText: text('.panel'), senses: text('.senses'), rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
+        panelText: text('.panel'), aiFailed: box.querySelector('.slot').classList.contains('ai-failed'), senses: text('.senses'), rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
         children: box.childElementCount, focus: root.activeElement?.title ?? null };
     }`, null, frameId),
     hasIcon: () => view.run('() => CTE.bubble.hasIcon()'),

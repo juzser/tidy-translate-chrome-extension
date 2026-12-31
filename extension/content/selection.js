@@ -64,7 +64,7 @@
   function translate({ engine = 'google', keyboard = false } = {}) {
     const selected = read();
     if (!isUsable(selected)) {
-      if (keyboard) CTE.bubble.useClaude(); // the page may have dropped the selection meanwhile
+      if (keyboard) CTE.bubble.useAi(); // the page may have dropped the selection meanwhile
       return;
     }
     const { text, parent, anchor, context } = selected;

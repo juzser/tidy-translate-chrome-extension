@@ -122,6 +122,9 @@
 
   CTE.format = (messages, name, ...values) => (messages[name] ?? name).replace(/\$(\d)/g, (_, index) => String(values[index - 1] ?? ''));
 
+  /** When Google and the AI both failed: a missing key only says that the user does without Google. */
+  CTE.usefulError = (google, ai) => (google && (google.code !== 'NO_KEY' || !ai) ? google : ai);
+
   /** Sends a request to the service worker; rejects with `{ code, retryAfterMs? }`. */
   CTE.ask = async (message) => {
     let reply;

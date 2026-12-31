@@ -5,6 +5,9 @@ export const HOST_NAME = 'com.chrome_translate_ext.host';
 const IDLE_MS = 5 * 60_000;
 const HOST_CODES = ['BAD_REQUEST', 'CLAUDE_NOT_FOUND', 'NOT_LOGGED_IN', 'RATE_LIMITED', 'TIMEOUT', 'BAD_OUTPUT', 'INTERNAL'];
 
+/** Whether the user has to install something before a request can work. */
+export const needsSetup = (hostState) => ['HOST_MISSING', 'HOST_FORBIDDEN', 'CLAUDE_NOT_FOUND'].includes(hostState);
+
 /** Requests to the native host over one shared port, opened when needed and closed when idle. */
 export class NativeClient {
   #connect;

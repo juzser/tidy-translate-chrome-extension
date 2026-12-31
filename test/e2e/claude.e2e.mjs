@@ -1,4 +1,4 @@
-// Real translations through the installed host and the logged-in Claude CLI: about 5 calls a run.
+// Real translations through the installed host and the logged-in Claude CLI: about 6 calls a run.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -107,6 +107,22 @@ test('page: redo with Claude keeps links and code, then restore', async (t) => {
   assert.ok(rich[1].trim().length > 0);
   await browser.restorePage(page);
   await until(async () => await page.evaluate(() => document.body.textContent) === before, 'exact original');
+  await page.close();
+});
+
+test('automatic: Google\'s text first, then Claude\'s, after one press', async (t) => {
+  await browser.ask({ type: 'settings-save', patch: { autoClaude: true } });
+  const page = await browser.open('/river');
+  await selectText(page, '#idiom');
+  await until(() => page.view.hasIcon(), 'icon');
+  await page.view.click('.start');
+  const google = await timed(t, 'Google (mock)', () => until(async () => { const b = await page.view.bubble(); return b?.text ? b : null; }, 'Google'));
+  assert.match(google.text, /^Después de la tormenta/);
+  assert.deepEqual([google.busy, google.claude], [true, true]);
+  const claude = await timed(t, 'then Claude', () => until(async () => { const b = await page.view.bubble(); return b.busy ? null : b; }, 'Claude', 30_000));
+  t.diagnostic(`Claude: ${claude.text}`);
+  assert.deepEqual([claude.claude, claude.aiFailed, claude.problem], [true, false, null]);
+  await browser.ask({ type: 'settings-save', patch: { autoClaude: false } });
   await page.close();
 });
 

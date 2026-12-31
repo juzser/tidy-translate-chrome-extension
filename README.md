@@ -22,7 +22,7 @@ An open-source alternative to the Google Translate extension: automatic language
 - **Automatic language detection, both ways:** choose a primary and a secondary language once. Text in your primary language goes to the secondary one, and everything else goes to your primary language.
 - **Translate the whole page:** links, buttons, form hints, iframes, shadow DOM and content that loads later.
 - **Pages keep working:** only the text changes. No element is added, removed or moved, so React and similar apps do not break. One click brings the original back.
-- **Google first, Claude on demand:** Google answers in a fraction of a second. Press the shortcut again and Claude rewrites the translation, using the surrounding text for context.
+- **Google first, Claude on demand:** Google answers in a fraction of a second. Press the shortcut again and Claude rewrites the translation, using the surrounding text for context. Or turn on **Translate with Claude automatically** in settings: Google's text appears first and Claude's replaces it, without another press.
 - **Cost control:** a monthly character limit, and a pause for pages that never stop producing text.
 - **Update notice:** the toolbar popup tells you when a new version is out.
 - **Light and dark themes.**
@@ -60,14 +60,14 @@ Change them at `chrome://extensions/shortcuts`.
 
 - **No page text is sent until you ask for a translation.** There is no tracking and no server of ours.
 - **Google** receives the text you translate. For a page, that is the part you are viewing and what comes near as you scroll.
-- **Anthropic** receives text only when you choose Claude: the text, plus up to 1,000 characters around a selection or the page title.
+- **Anthropic** receives text only when you choose Claude, or for every selection you translate once you turn on automatic translation with Claude (off by default): the text, plus up to 1,000 characters around a selection or the page title.
 - **Your Google key** stays in the extension's storage on your computer, where web pages cannot read it. Chrome does not encrypt that storage.
 - **Translations are not stored.** They are gone when you close or reload the page.
 - **GitHub** is asked every 5 days whether a new version is out. The request carries nothing about you or your pages beyond what any web request shows, such as your IP address. You can turn it off in settings.
 
 ## FAQ
 
-**Is it free?** The extension is. Google includes 500,000 characters a month and charges after that ([pricing](https://cloud.google.com/translate/pricing)). The extension stops at 450,000 by default. Claude uses the quota of your own Claude account.
+**Is it free?** The extension is. Google includes 500,000 characters a month and charges after that ([pricing](https://cloud.google.com/translate/pricing)). The extension stops at 450,000 by default. Claude uses the quota of your own Claude account, and automatic translation uses it for every selection you translate.
 
 **Can I use it without a Google key?** Yes, with Claude only. It is slower.
 

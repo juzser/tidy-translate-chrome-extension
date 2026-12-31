@@ -30,6 +30,9 @@ button { cursor: pointer; }
 .slot:disabled { cursor: default; }
 .slot.claude { color: var(--claude); }
 .slot.failed { color: var(--danger); }
+/* Google's text is shown because the AI failed. */
+.slot.ai-failed { position: relative; }
+.slot.ai-failed::after { content: ""; position: absolute; right: 3px; top: 3px; width: 9px; height: 9px; border: 2px solid var(--bg); border-radius: 50%; background: var(--danger); }
 .slot.more { color: var(--muted); }
 .slot.more[aria-expanded="true"] { background: var(--soft); color: var(--text); }
 .spin { animation: spin .8s linear infinite; }

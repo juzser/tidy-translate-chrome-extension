@@ -1,7 +1,7 @@
 import { TranslateError, toErrorReply } from '../shared/errors.js';
 import { LANGUAGE_CODES, isLanguage } from '../shared/languages.js';
 import { Budget, Cooldown, Limiter, Pacer } from './flow.js';
-import { NativeClient } from './native.js';
+import { NativeClient, needsSetup } from './native.js';
 import { Settings, Usage } from './store.js';
 import { Updates } from './update.js';
 import { Translator, cleanSegmentsRequest, cleanTextRequest } from './translator.js';
@@ -158,8 +158,8 @@ async function messagesForPages() {
 
 const fromContent = {
   async config() {
-    const { primary, secondary, theme, showIcon } = await settings.get();
-    return { primary, secondary, theme, showIcon, languages: LANGUAGE_CODES, messages: await messagesForPages() };
+    const { primary, secondary, theme, showIcon, autoClaude } = await settings.get();
+    return { primary, secondary, theme, showIcon, autoAi: autoClaude, languages: LANGUAGE_CODES, messages: await messagesForPages() };
   },
   async segments(message, sender) {
     const { id: tabId } = sender.tab;
@@ -227,6 +227,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
+/** For requests to Claude that the user did not ask for one by one. */
+async function isAutomaticAllowed() {
+  const [{ autoClaude }, { hostState }] = await Promise.all([settings.get(), storage.get('hostState')]);
+  return autoClaude && !needsSetup(hostState);
+}
+
 /** One port per card translation: it carries the streamed text, and closing it cancels. */
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== 'text' || !isContentScript(port.sender)) return port.disconnect();
@@ -241,6 +247,7 @@ chrome.runtime.onConnect.addListener((port) => {
     started = true;
     try {
       const request = cleanTextRequest(message);
+      if (message.automatic === true && !(await isAutomaticAllowed())) return post({ type: 'skipped' });
       const reply = await track(request.engine, () => translator.text(request, {
         signal: abort.signal,
         onDelta: (text) => post({ type: 'delta', text }),

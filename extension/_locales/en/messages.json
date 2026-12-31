@@ -255,7 +255,7 @@
     "message": "Claude"
   },
   "claudeIntro": {
-    "message": "Optional. This connects the extension to the Claude CLI already on your computer. It does not install Claude itself. Claude runs only when you ask for it."
+    "message": "Optional. This connects the extension to the Claude CLI already on your computer. It does not install Claude itself. Claude runs only when you ask for it, unless you turn on automatic translation below."
   },
   "claudeCheck": {
     "message": "Check connection"
@@ -279,7 +279,7 @@
     "message": "Privacy"
   },
   "privacyText": {
-    "message": "Nothing is sent until you ask for a translation. The text you translate goes to Google. If you choose Claude, it goes to Anthropic, along with the text around a selection or the title of the page. Translations are not stored. If the update check is on, the extension asks GitHub every 5 days for the latest version number, without any information about you or the pages you visit."
+    "message": "Nothing is sent until you ask for a translation. The text you translate goes to Google. If you choose Claude, or turn on automatic translation with Claude, it also goes to Anthropic, along with the text around a selection or the title of the page. Translations are not stored. If the update check is on, the extension asks GitHub every 5 days for the latest version number, without any information about you or the pages you visit."
   },
   "saved": {
     "message": "Saved"
@@ -556,5 +556,20 @@
   },
   "error_UPDATE_FAILED": {
     "message": "Could not check for updates. Try again later."
+  },
+  "autoClaudeLabel": {
+    "message": "Translate with Claude automatically"
+  },
+  "autoClaudeHint": {
+    "message": "Google's translation appears first, then Claude's replaces it. Every selection you translate then uses your Claude quota. Whole pages are not affected."
+  },
+  "autoClaudeNote": {
+    "message": "Connect Claude first, with the steps above. Until then, only Google is used."
+  },
+  "aiFailed": {
+    "message": "Claude's version is missing: $1. Click to try again."
+  },
+  "aiRetry": {
+    "message": "Try Claude again"
   }
 }

@@ -31,6 +31,8 @@ async function render() {
   $('checkUpdates').checked = settings.checkUpdates;
   showUpdateNotice($('update'), state, t, { isOpen: true, onDismiss: refresh });
   $('command').textContent = connectCommand(chrome.runtime.getManifest().version);
+  $('autoClaude').checked = settings.autoClaude;
+  showAutoNote();
   if (hostState) showHost(hostState);
   await showShortcuts();
 }
@@ -109,11 +111,22 @@ function showHost(code) {
   if (code === 'OK') say($('host-result'), t('claudeWorks'), 'good');
   else say($('host-result'), t(`error_${code}`), 'bad');
 }
-$('host-check').addEventListener('click', async () => {
+
+const showAutoNote = () => say($('auto-note'), [null, 'HOST_MISSING', 'HOST_FORBIDDEN', 'CLAUDE_NOT_FOUND'].includes(state.hostState) ? t('autoClaudeNote') : '');
+
+async function checkHost() {
   $('host-check').disabled = true;
   say($('host-result'), t('claudeChecking'));
-  showHost(await ask({ type: 'host-check' }).catch(({ code }) => code));
+  state.hostState = await ask({ type: 'host-check' }).catch(({ code }) => code);
+  showHost(state.hostState);
+  showAutoNote();
   $('host-check').disabled = false;
+}
+$('host-check').addEventListener('click', checkHost);
+$('autoClaude').addEventListener('change', async () => {
+  const autoClaude = $('autoClaude').checked;
+  await save({ autoClaude });
+  if (autoClaude) await checkHost();
 });
 $('command-copy').addEventListener('click', async () => {
   await navigator.clipboard.writeText($('command').textContent);

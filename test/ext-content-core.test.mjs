@@ -60,6 +60,14 @@ test('retryDelay: waits for a rate limit, gives up on what the user must fix', (
   assert.equal(CTE.retryDelay({ code: 'NETWORK' }, 4), null);
 });
 
+test('usefulError: Google\'s problem, unless Google is just not set up', () => {
+  const [limit, noKey, timeout] = ['LIMIT_REACHED', 'NO_KEY', 'CLAUDE_TIMEOUT'].map((code) => ({ code }));
+  assert.equal(CTE.usefulError(limit, timeout), limit);
+  assert.equal(CTE.usefulError(noKey, timeout), timeout);
+  assert.equal(CTE.usefulError(noKey, undefined), noKey);
+  assert.equal(CTE.usefulError(undefined, timeout), timeout);
+});
+
 test('markup drops elements around the whole passage and numbers the rest', () => {
   const a = { id: 10, link: true };
   const b = { id: 11, link: false };

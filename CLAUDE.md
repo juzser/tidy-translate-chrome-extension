@@ -2,7 +2,8 @@
 
 Chrome MV3 extension ("Tidy Translate") that translates selections and whole
 pages. Google Cloud Translation is the default engine; Claude runs only when the user asks,
-through a native messaging host that starts the local Claude CLI.
+or for every translated selection if `autoClaude` is on, through a native messaging host that starts the
+local Claude CLI.
 
 Read `docs/DESIGN.md` before changing behaviour. Later sections override earlier ones. Record
 new decisions and findings about the real Google API there.
@@ -20,7 +21,7 @@ new decisions and findings about the real Google API there.
 
 ## Commands
 - `npm test`: unit and host tests, no network
-- `npm run test:e2e`: browser with a mock Google; needs `CTE_E2E_MODULES` (see README.md)
+- `npm run test:e2e`: browser with a mock Google and a stand-in for the Claude CLI; needs `CTE_E2E_MODULES` (see README.md)
 - `npm run test:e2e:claude`: calls the real Claude CLI and uses the account's quota
 - `npm run package`: release ZIP and SHA-256
 - `npm run test:perf`: run alone on an idle machine

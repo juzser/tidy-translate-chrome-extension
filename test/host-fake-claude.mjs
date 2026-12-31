@@ -28,9 +28,13 @@ const data = JSON.parse(content.slice(content.indexOf('\n') + 1));
 const isBatch = args[args.indexOf('--system-prompt') + 1].includes('segments');
 const echo = () => data.segments.map(([n, ...parts]) => JSON.stringify([n, ...parts.map((p) => `T(${p})`)]));
 
+const header = `en>${/target = ([\w-]+) \(/.exec(content)?.[1] ?? 'es'}`;
+
 switch (mode) {
   case 'hang': await sleep(60_000); break;
   case 'slow': await sleep(300); answer(isBatch ? [echo().join('\n')] : ['en>es\n', 'ok']); break;
+  case 'late': await sleep(1200); delta(`${header}\nHalf`); await sleep(500); delta(' done'); result({ result: `${header}\nHalf done` }); break;
+  case 'forced': answer([`${header}\nC(${header})`]); break;
   case 'split': answer(['e', 'n>', 'e', 's', '\nBuenos', ' días', ' amigos\n']); break;
   case 'partial-then-hang': delta('en>es\nBuenos'); await sleep(60_000); break;
   case 'fence': answer(isBatch ? ['```json\n', echo().join('\n'), '\n```'] : ['```', '\nen>es\nBuenos días\n``', '`\n']); break;

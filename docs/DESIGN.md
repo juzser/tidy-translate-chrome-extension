@@ -186,3 +186,17 @@ one of the two configured, and say clearly what is missing.
   version in `pong` with its own.
 - **Update check.** `worker/update.js` asks the GitHub API for the latest release every five days, only when
   the extension was loaded from a folder and the option is on. Only a tag like `v1.2.3` is used.
+
+## Automatic Claude for selections (`autoClaude`, off by default; supersedes "Claude only when asked")
+- Opening the bubble starts Google and Claude together, each over its own port. Claude's text is the one
+  wanted; Google's is a preview. It is readable until Claude's answer is complete: Claude's text streams
+  only when there is no Google text to wait for. If Claude is first, Google's answer is only remembered.
+- Claude fails: Google's text stays, the icon gets a red dot, and its tooltip and the popover say why. Pressing
+  it tries Claude again. Google fails: Claude's text is shown. Both fail: Google's error, except `NO_KEY`,
+  which only says that the user does without Google (`CTE.usefulError`). The popover lists both.
+- "Show Google translation" cancels Claude and stands for this bubble, also after a change of language,
+  until the user asks for Claude again. Otherwise a change of language restarts both. Closing cancels both.
+- The request says `automatic: true`. The service worker answers `skipped`, without starting the host, when
+  the setting is off or the connection is known to be missing (`needsSetup`). A press of the user always tries.
+- "Translate selection with Claude" in the menu still asks only Claude. Pages and paragraphs are unchanged.
+- In `content/bubble.js` the engine is the constant `AI`; another provider can take that place.

@@ -17,7 +17,7 @@ export function createLock() {
 export function defaultSettings(browserLanguage) {
   const own = normalizeLanguage(browserLanguage);
   const primary = isLanguage(own) ? own : 'en';
-  return { primary, secondary: otherThan(primary), theme: 'auto', showIcon: true, checkUpdates: true, monthlyLimit: 450_000 };
+  return { primary, secondary: otherThan(primary), theme: 'auto', showIcon: true, checkUpdates: true, autoClaude: false, monthlyLimit: 450_000 };
 }
 
 const otherThan = (language) => (language === 'en' ? 'es' : 'en');
@@ -28,6 +28,7 @@ const VALID = {
   theme: (value) => ['auto', 'light', 'dark'].includes(value),
   showIcon: (value) => typeof value === 'boolean',
   checkUpdates: (value) => typeof value === 'boolean',
+  autoClaude: (value) => typeof value === 'boolean',
   monthlyLimit: (value) => Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000_000,
 };
 
