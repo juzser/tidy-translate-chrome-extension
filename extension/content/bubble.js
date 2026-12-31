@@ -205,8 +205,8 @@
       return this.engine in this.runs;
     }
 
-    /** Starts from the beginning, after opening, a change of language or an error. */
-    translate() {
+    /** Starts from the beginning, after opening, a change of language or an error. `isAsked`: see `start`. */
+    translate({ isAsked = false } = {}) {
       this.stop(...Object.keys(this.runs));
       this.errors = {};
       this.error = null;
@@ -214,14 +214,14 @@
         this.engine = AI;
         this.start('google');
       }
-      this.start(this.engine);
+      this.start(this.engine, { isAsked });
     }
 
     useAi() {
       if (this.engine !== AI) {
         this.choseGoogle = false;
         this.use(AI);
-      } else if (this.error && !this.isWorking) this.translate();
+      } else if (this.error && !this.isWorking) this.translate({ isAsked: true });
     }
 
     useGoogle() {
@@ -232,7 +232,11 @@
 
     use(engine) {
       if (!this.isAutomatic) this.stop(this.engine);
-      if (!this.hasWholeText) this.content.replaceChildren();
+      // Google's text stays readable while the AI works, but not the other way round: Google was asked for instead.
+      if (this.isAutomatic && !this.results[engine] && (engine === 'google' || !this.hasWholeText)) {
+        this.shown = null;
+        this.content.replaceChildren();
+      }
       this.engine = engine;
       this.error = null;
       delete this.errors[engine];
@@ -280,7 +284,7 @@
           text += message.text;
           // Half a sentence is better than nothing, but not better than Google's whole text.
           if (this.isAutomatic && (this.results.google || this.runs.google)) return;
-          this.shown = null;
+          if (this.isAutomatic) this.shown = null;
           this.showText(splitSenses(this.request.text, text).text);
           return;
         }
@@ -308,6 +312,7 @@
     }
 
     onError(engine, error, { attempt, isAsked }) {
+      if (engine !== this.engine && this.results[this.engine]) return; // nobody waits for it; useGoogle asks again
       // Chrome may stop the service worker at any time; asking once more starts it again.
       if (error.code === 'DISCONNECTED' && attempt === 0) return this.start(engine, { attempt: 1, isAsked });
       if (error.code === 'RATE_LIMITED' && error.retryAfterMs <= 60_000 && attempt < 3) return this.waitAndRetry(engine, error.retryAfterMs, { attempt: attempt + 1, isAsked });
@@ -333,13 +338,11 @@
       run.timer = setInterval(() => {
         if (Date.now() < run.end) return this.showStatus();
         this.stop(engine);
+        if (engine === this.engine) this.shown = null;
         this.start(engine, { attempt, isAsked });
       }, 500);
       this.runs[engine] = run;
-      if (engine === this.engine) {
-        this.shown = null;
-        this.content.replaceChildren();
-      }
+      if (engine === this.engine) this.content.replaceChildren();
       this.render();
     }
 
@@ -387,7 +390,7 @@
       const { code } = error;
       const press = (text, onclick) => el('button', { text, onclick });
       const settings = (section, text) => press(text, () => CTE.ask({ type: 'open-options', section }).catch(() => {}));
-      let action = press(t('retry'), () => this.translate());
+      let action = press(t('retry'), () => this.translate({ isAsked: true }));
       if (code === 'NO_KEY') action = settings('key', t('addKey'));
       else if (['BAD_KEY', 'KEY_RESTRICTED', 'API_DISABLED', 'BILLING', 'FORBIDDEN', 'LIMIT_REACHED'].includes(code)) action = settings('key', t('openSettings'));
       else if (['HOST_MISSING', 'HOST_FORBIDDEN', 'CLAUDE_NOT_FOUND'].includes(code)) action = settings('claude', t('setUp'));
@@ -464,7 +467,7 @@
       const { shown, error, aiError, isWorking } = this;
       const focused = this.panel.querySelector(':focus')?.dataset.name;
       const result = !error && (this.isAutomatic ? this.hasWholeText : !isWorking) ? shown : null;
-      const problems = error && !isWorking ? new Set([error, ...Object.values(this.errors)]) : aiError ? [aiError] : [];
+      const problems = error && !isWorking ? new Set([error, ...(this.isAutomatic ? Object.values(this.errors) : [])]) : aiError ? [aiError] : [];
       const detected = source ?? shown?.detected ?? null;
       const current = target ?? shown?.target ?? (detected === primary ? secondary : primary);
       const byName = languages.map((code) => ({ value: code, text: languageName(code) })).sort((a, b) => a.text.localeCompare(b.text));

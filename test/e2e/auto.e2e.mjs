@@ -225,6 +225,61 @@ test('a connection known to be missing is not tried: Google quietly, and the rea
   await until(async () => await options.textContent('#auto-note') === '', 'the note goes away once connected');
 });
 
+test('"Try again" really asks Claude, also when its connection was missing before', async () => {
+  await browser.options.evaluate(() => chrome.storage.local.set({ hostState: 'HOST_MISSING' }));
+  browser.mock.fail = [500, {}];
+  const { page, before } = await start('ok');
+  const failed = await state(page, (b) => b.problem && !b.busy, 'Google\'s error', 20_000);
+  assert.deepEqual([failed.problem, failed.action, asked()], ['Google is having problems', 'Try again', before.claude]);
+  await page.view.click('.problem button');
+  await state(page, (b) => b.text === 'Buenos días' && b.claude && !b.busy, 'Claude');
+  await page.close();
+});
+
+test('option off: the popover explains only the error that is shown', async () => {
+  await browser.ask({ type: 'settings-save', patch: { autoClaude: false } });
+  await browser.ask({ type: 'key-delete' });
+  const { page } = await start('server');
+  await state(page, (b) => b.problem === 'No Google key yet', 'no key');
+  await shortcut(page);
+  await state(page, (b) => b.problem === 'Claude ran into an error' && !b.busy, 'Claude\'s error');
+  await page.view.click('.more');
+  const { panelText } = await state(page, (b) => b.panel, 'popover');
+  await browser.ask({ type: 'key-save', key: 'AIzaMockKeyForEndToEndTests1234' });
+  assert.match(panelText, /The Claude CLI ran into an error/);
+  assert.doesNotMatch(panelText, /Google API key/);
+  await page.close();
+});
+
+test('a rate limit of Google after Claude answered causes no further request until the user asks', async () => {
+  Object.assign(browser.mock, { delay: 1500, fail: [403, { error: { code: 403, errors: [{ reason: 'userRateLimitExceeded' }] } }] });
+  const { page, before } = await start('ok');
+  await state(page, (b) => b.text === 'Buenos días' && !b.busy, 'Claude');
+  await sleep(1600); // Google's refusal
+  Object.assign(browser.mock, { delay: 60, fail: null });
+  await browser.options.evaluate(() => chrome.storage.session.clear()); // so that only the bubble could wait
+  await sleep(16_000);
+  assert.equal(browser.mock.calls.length, before.google + 1);
+  assert.equal((await page.view.bubble()).text, 'Buenos días');
+  await page.view.click('.more');
+  await page.view.click('[data-name="engine"]');
+  await state(page, (b) => b.text === es(line('ok')) && !b.claude, 'Google on demand', 20_000);
+  await page.close();
+});
+
+test('"Show Google translation" while Google is still at work shows that, not Claude\'s text', async () => {
+  browser.mock.delay = 2500;
+  const { page, before } = await start('ok');
+  await state(page, (b) => b.text === 'Buenos días' && !b.busy, 'Claude');
+  await page.view.click('.more');
+  await page.view.click('[data-name="engine"]');
+  const waiting = await page.view.bubble();
+  assert.deepEqual([waiting.text, waiting.quiet, waiting.busy, waiting.claude], [null, 'Translating…', true, false]);
+  await state(page, (b) => b.text === es(line('ok')) && !b.busy, 'Google');
+  assert.equal(browser.mock.calls.length, before.google + 1);
+  await page.close();
+});
+
 test('options: the toggle saves, and turning it on checks the connection', async () => {
   const { options } = browser;
   await browser.ask({ type: 'settings-save', patch: { autoClaude: false } });
