@@ -169,15 +169,16 @@ test('the pool is pre-started and refilled, and a process serves one request', a
 });
 
 test('at most 4 run at once and queued text goes before queued batches', async (t) => {
-  const { host, final, sent, log } = start(t);
-  for (let i = 1; i <= 6; i++) host.handle(batch(i, 'slow'));
-  host.handle(text('t', 'slow'));
+  const { host, final, log } = start(t);
+  for (let i = 1; i <= 4; i++) host.handle(batch(i, 'hang'));
+  for (const i of [5, 6]) host.handle(batch(i));
+  host.handle(text('t'));
   await until(() => log('request').length >= 4, '4 requests');
-  assert.equal(log('request').length, 4);
+  await sleep(300);
+  assert.equal(log('request').length, 4, 'the others wait, since none of the 4 ends');
+  host.handle({ id: 1, type: 'cancel' }); // one place, so the queued ones follow one after the other
   await Promise.all([5, 6, 't'].map(final));
-  const order = log('request').map((e) => e.content.includes('segments'));
-  assert.ok(order.indexOf(false) <= 6);
-  assert.ok(sent.findIndex((m) => m.id === 't' && m.type === 'done') < sent.findIndex((m) => m.id === 6));
+  assert.deepEqual(log('request').slice(4).map((e) => e.content.includes('segments')), [false, true, true]);
 });
 
 test('cancel stops a running or queued request and sends nothing for it', async (t) => {
