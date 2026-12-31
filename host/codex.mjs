@@ -6,7 +6,7 @@ import { accessSync, closeSync, constants, mkdirSync, openSync, readFileSync, re
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { checkCodex, checkVersion } from './codex-check.mjs';
-import { CATALOG, CODEX_MODEL, TURN_TEXT, codexArgs, injectedItem, threadParams } from './codex-config.mjs';
+import { CATALOG, CODEX_MODEL, TURN_INPUT, codexArgs, injectedItem, threadParams } from './codex-config.mjs';
 import { CodexRpc, codexEnv } from './codex-rpc.mjs';
 import { HostError, SYSTEM_PROMPTS } from './protocol.mjs';
 
@@ -221,7 +221,7 @@ export class Codex {
     try {
       await rpc.request('thread/inject_items', { threadId, items: [injectedItem(content)] });
       if (job.stopped) return;
-      ({ turn: { id: turnId } } = await rpc.request('turn/start', { threadId, input: [{ type: 'text', text: TURN_TEXT, text_elements: [] }] }));
+      ({ turn: { id: turnId } } = await rpc.request('turn/start', { threadId, input: TURN_INPUT }));
       if (job.stopped) job.stop();
       await done;
     } finally {

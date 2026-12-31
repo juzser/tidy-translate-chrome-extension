@@ -72,10 +72,13 @@ export const threadParams = (cwd, instructions) => ({
   ephemeral: true, cwd, approvalPolicy: 'never', sandbox: 'read-only', model: CODEX_MODEL, environments: [], baseInstructions: instructions,
 });
 
-/** What the model sees after the page text, which is put into the thread as data and is not searched for `$skill` names. */
-export const TURN_TEXT = 'Do that for the settings and the JSON above.';
-
+/**
+ * The message with the page text. It is put into the thread as data, so it is not searched for `$skill`
+ * names, and the turn is then started with no input of its own: with a sentence such as "Do that for the
+ * JSON above" the model sometimes translated that sentence instead.
+ */
+export const TURN_INPUT = [];
 export const injectedItem = (content) => ({ type: 'message', role: 'user', content: [{ type: 'input_text', text: content }] });
 
 /** Changes with anything above, and then every Codex has to pass the check again. */
-export const configVersion = (extra = '') => createHash('sha256').update(JSON.stringify([codexArgs(''), CATALOG, threadParams('', ''), TURN_TEXT, injectedItem(''), extra])).digest('hex').slice(0, 16);
+export const configVersion = (extra = '') => createHash('sha256').update(JSON.stringify([codexArgs(''), CATALOG, threadParams('', ''), TURN_INPUT, injectedItem(''), extra])).digest('hex').slice(0, 16);

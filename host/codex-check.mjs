@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { TURN_TEXT, codexArgs, configVersion, injectedItem, threadParams } from './codex-config.mjs';
+import { TURN_INPUT, codexArgs, configVersion, injectedItem, threadParams } from './codex-config.mjs';
 import { canReadHttp, startMock } from './codex-mock.mjs';
 import { CodexRpc, codexEnv } from './codex-rpc.mjs';
 
@@ -111,7 +111,7 @@ async function checkOver(transport, { codexPath, catalogPath, version, instructi
     const done = new Promise((resolve) => { state.resolve = resolve; });
     turns.set(thread.id, state);
     await rpc.request('thread/inject_items', { threadId: thread.id, items: [injectedItem('The page says $canary and @canary.')] });
-    await rpc.request('turn/start', { threadId: thread.id, input: [{ type: 'text', text: TURN_TEXT, text_elements: [] }] });
+    await rpc.request('turn/start', { threadId: thread.id, input: TURN_INPUT });
     return { status: await done, text: state.text };
   };
   const run = async () => {

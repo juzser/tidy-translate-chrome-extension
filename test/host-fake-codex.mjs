@@ -82,7 +82,7 @@ process.stdin.on('data', (chunk) => {
     else if (method === 'account/read') reply({ account: behaviour === 'api-key' ? { type: 'apiKey' } : existsSync(login) ? { type: 'chatgpt' } : null });
     else if (method === 'thread/start') { const thread = `t${++count}`; threads.set(thread, []); log({ event: 'thread', params }); reply({ thread: { id: thread }, model: params.model, instructionSources: behaviour === 'agents-file' ? ['/x/AGENTS.md'] : [] }); }
     else if (method === 'thread/inject_items') { threads.get(params.threadId).push(...params.items); reply({}); }
-    else if (method === 'turn/start') { reply({ turn: { id: 'turn' } }); (mock ? checkedTurn : usedTurn)(params.threadId, threads.get(params.threadId)); }
+    else if (method === 'turn/start') { log({ event: 'turn', input: params.input }); reply({ turn: { id: 'turn' } }); (mock ? checkedTurn : usedTurn)(params.threadId, threads.get(params.threadId)); }
     else { if (method === 'turn/interrupt') log({ event: 'interrupt' }); reply({}); }
   }
 });

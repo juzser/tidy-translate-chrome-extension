@@ -95,6 +95,15 @@ test('translates text and batches, streamed, each in a thread of its own', async
   assert.ok(!log('request')[0].content.includes('@'), 'escaped as for Claude');
 });
 
+test('the model gets the text and nothing after it, which it could take for the text', async (t) => {
+  const { ask, login, log } = start(t);
+  login();
+  assert.equal(codeOf(await ask({ type: 'text', text: 'Buenos días a todos.', primary: 'es', secondary: 'en' })), 'done');
+  const turns = log('turn');
+  assert.ok(turns.length > 0);
+  for (const { input } of turns) assert.deepEqual(input, []);
+});
+
 test('the check runs once for a program, again for another one, and its result decides', async (t) => {
   const fx = start(t);
   const { login, text, paths, host, codexDir, dir, write } = fx;

@@ -85,6 +85,9 @@ So Codex is set up to have no tools at all, and each version has to prove it.
 - **In use** (`host/codex-rpc.mjs`): the process is killed and an error shown (`CODEX_STOPPED`) on any item other than a
   user message, answer or reasoning, on any question to the client, and if any MCP server is listed.
 - Page text is put into the thread with `thread/inject_items`, because Codex searches typed text for `$skill` names.
+  The turn is then started with an empty input. With a closing sentence of ours ("Do that for the JSON above") the model translated
+  that sentence instead of a short page text in 6 of 16 real requests; with an empty input, in none of 16.
 - One thread of each kind is started ahead. Measured with 0.175.0 before the set-up had its own login: median 0.97 s per sentence,
   1.94 s without a thread ahead. `codex exec` needs over 3 s and always reads the user's `AGENTS.md`.
-- The check passed with codex-cli 0.175.0, as a single program and as installed by npm. A real translation with the separate login was not tried yet.
+- The check passed with codex-cli 0.175.0, as a single program and as installed by npm. With the separate login, real
+  sentences took about 1 s, and text with hidden commands was translated, not obeyed.
