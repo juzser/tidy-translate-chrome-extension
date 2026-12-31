@@ -91,3 +91,8 @@ So Codex is set up to have no tools at all, and each version has to prove it.
   1.94 s without a thread ahead. `codex exec` needs over 3 s and always reads the user's `AGENTS.md`.
 - The check passed with codex-cli 0.175.0, as a single program and as installed by npm. With the separate login, real
   sentences took about 1 s, and text with hidden commands was translated, not obeyed.
+
+## Tested against the real services
+- Google Cloud Translation, Claude (CLI) and GPT (Codex CLI): yes.
+- Claude, GPT, Gemini and DeepSeek with an API key: not yet, only against mocks written from the official documentation.
+  `node test/real/providers.mjs <provider>` runs the real checks.
