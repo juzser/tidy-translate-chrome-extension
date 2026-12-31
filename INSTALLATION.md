@@ -1,11 +1,11 @@
 # Installation guide
 
-There are three parts. Part 1 is required. After that you need at least one engine: Google (part 2) or an AI (part 3).
+There are three parts. Part 1 is required. After that you need Google (part 2), an AI (part 3), or both. **Without a Google key, skip part 2.**
 
 | | For | Needs |
 | --- | --- | --- |
 | 1. Extension | everything | Chrome 120 or later |
-| 2. Google key | the default, fast translation | a Google Cloud account with billing |
+| 2. Google key (optional with an AI) | the default, fast translation | a Google Cloud account with billing |
 | 3. AI | "Translate with AI" | an API key; or macOS or Linux with Node 22 or later, Git, and the Claude CLI or the Codex CLI |
 
 ## 1. Install the extension
@@ -13,12 +13,14 @@ There are three parts. Part 1 is required. After that you need at least one engi
 1. Download `tidy-translate-<version>.zip` from the [latest release](https://github.com/juzser/tidy-translate-chrome-extension/releases/latest) and unzip it into a permanent folder. Chrome runs the extension from there, so do not move or delete it.
 2. Open `chrome://extensions` and turn on **Developer mode** at the top right.
 3. Click **Load unpacked** and choose the unzipped `tidy-translate` folder.
-4. The settings page opens by itself. Keep it open for part 2.
+4. The settings page opens by itself and asks how you want to translate: with the **Google Translate API** (part 2) or with **AI only** (part 3). Keep it open.
 5. Choose your **Primary language** and **Secondary language**. At first the primary one follows your browser.
 
 To check the download, compare its SHA-256 with the `.sha256` file in the release: `shasum -a 256 tidy-translate-<version>.zip`.
 
-## 2. Create a Google API key
+## 2. Create a Google API key (optional with an AI)
+
+Google is faster, and it is used first whenever there is a key. To use an AI alone, go on to part 3.
 
 Button names in Google Cloud may change over time.
 
@@ -47,7 +49,9 @@ To avoid surprises:
 - Before you publish changes to the code, run `npm test`. One test fails if something in the project looks like a real key.
 - If the key leaks, delete it under **Credentials** and create a new one.
 
-## 3. Choose an AI (optional)
+## 3. Choose an AI (optional with a Google key)
+
+Without a Google key, the AI does everything: the icon, the shortcuts and whole pages. Before the first whole page the extension asks once for each service, because a page uses much more of your plan or API key than a selection.
 
 Open **AI translation** in the settings. Click a service to see its steps, then switch it on. Only one is active, and the extension never changes it by itself.
 
@@ -75,14 +79,14 @@ Chrome does not let extensions run programs. The command below registers a small
 2. Open a terminal and run this from any folder:
 
    ```sh
-   npx --yes github:juzser/tidy-translate-chrome-extension#v0.3.0
+   npx --yes github:juzser/tidy-translate-chrome-extension#v0.3.1
    ```
 
    Add ` --model haiku` for a smaller Claude model, or ` --claude <path>` or ` --codex <path>` if a CLI is not found. In a copy of the source code, `node host/install.mjs` does the same.
 3. For Codex only, log in with ChatGPT once more, for this extension alone:
 
    ```sh
-   npx --yes github:juzser/tidy-translate-chrome-extension#v0.3.0 codex-login
+   npx --yes github:juzser/tidy-translate-chrome-extension#v0.3.1 codex-login
    ```
 
    Your usual Codex login and settings are neither used nor changed.
@@ -127,6 +131,6 @@ Your keys and settings are kept. When updating from 0.1.0, also reload the tabs 
 
 ## Remove
 
-1. If you did part 3, run `npx --yes github:juzser/tidy-translate-chrome-extension#v0.3.0 uninstall`. It also logs Codex out of the folder it used for this extension; if Codex left files of its own there, the command says where.
+1. If you did part 3, run `npx --yes github:juzser/tidy-translate-chrome-extension#v0.3.1 uninstall`. It also logs Codex out of the folder it used for this extension; if Codex left files of its own there, the command says where.
 2. Click **Remove** at `chrome://extensions`, then delete the folder.
 3. Delete the keys you created, in Google Cloud and at the AI service.

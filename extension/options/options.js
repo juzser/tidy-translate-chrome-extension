@@ -54,8 +54,11 @@ async function render() {
   providers.update(state);
   const { name, title, company } = activeProvider();
   $('autoAi').checked = settings.autoAi;
+  $('start').hidden = state.first !== null;
   const { isSetUp } = state.providers.find(({ id }) => id === settings.aiProvider);
   say($('auto-note'), settings.autoAi && !isSetUp ? t('autoAiNote', title) : '');
+  $('key-optional').hidden = Boolean(keyEnd) || !isSetUp;
+  $('key-optional').textContent = t('keyOptional', title);
   $('privacy-text').textContent = t('privacyText', name, company);
   await showShortcuts();
 }
@@ -113,6 +116,18 @@ $('key-delete').addEventListener('click', async () => {
   say($('key-result'), t('keyDeleted'));
 });
 
+// ---- First run ----
+
+const reveal = (id) => $(id).scrollIntoView({ block: 'start' });
+$('start-google').addEventListener('click', () => {
+  reveal('key');
+  $('key-input').focus({ preventScroll: true });
+});
+$('start-ai').addEventListener('click', () => {
+  providers.open(state.settings.aiProvider);
+  reveal('ai');
+});
+
 // ---- Settings ----
 
 $('theme').addEventListener('change', () => save({ theme: $('theme').value }));
@@ -165,6 +180,6 @@ $('update-check').addEventListener('click', async () => {
 });
 
 await render();
-if (location.hash === '#key' && !state.keyEnd) $('key-input').focus();
 providers.open(state.settings.aiProvider);
-if (location.hash) $(location.hash.slice(1))?.scrollIntoView({ block: 'start' });
+if (location.hash === '#key' && !state.keyEnd) $('key-input').focus();
+if (location.hash.length > 1 && location.hash !== '#start') $(location.hash.slice(1))?.scrollIntoView({ block: 'start' });

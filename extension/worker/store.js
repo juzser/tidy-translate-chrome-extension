@@ -189,3 +189,31 @@ export class RecentLanguages {
     });
   }
 }
+
+// ---- Whole pages with an AI ----
+
+/** The providers for which the user said that whole pages may be translated, although that costs more. */
+export class PageConsents {
+  #storage;
+  #lock = createLock();
+
+  constructor(storage) {
+    this.#storage = storage;
+  }
+
+  async #all() {
+    const { pageConsents } = await this.#storage.get('pageConsents');
+    return Array.isArray(pageConsents) ? pageConsents : [];
+  }
+
+  async has(id) {
+    return (await this.#all()).includes(id);
+  }
+
+  add(id) {
+    return this.#lock(async () => {
+      const all = await this.#all();
+      if (!all.includes(id)) await this.#storage.set({ pageConsents: [...all, id] });
+    });
+  }
+}

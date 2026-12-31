@@ -14,7 +14,9 @@ after(async () => {
 test('options: type a key, show it, save, test, delete', async () => {
   const { options, mock } = browser;
   await options.bringToFront();
-  await until(() => options.evaluate(() => document.activeElement.id === 'key-input'), 'the field is ready on install');
+  assert.match(options.url(), /#start$/);
+  await options.click('#start-google');
+  assert.equal(await options.evaluate(() => document.activeElement.id), 'key-input', 'the field is ready');
   await options.fill('#key-input', 'not a key');
   await options.click('#key-save');
   await options.waitForSelector('#key-result.bad');
@@ -41,10 +43,10 @@ test('options: type a key, show it, save, test, delete', async () => {
   assert.equal((await browser.ask({ type: 'state' })).keyEnd, null);
 });
 
-test('without a key, translating the page opens the key field', async () => {
+test('with nothing set up, translating the page opens the start of the options', async () => {
   const page = await browser.open('/page');
   await browser.command('translate-page', page);
-  const opened = await until(() => browser.context.pages().find((p) => p !== browser.options && p.url().endsWith('options/options.html#key')), 'options');
+  const opened = await until(() => browser.context.pages().find((p) => p !== browser.options && p.url().endsWith('options/options.html#start')), 'options');
   await opened.close();
   await browser.ask({ type: 'key-save', key: KEY });
   await browser.command('translate-page', page);
@@ -197,7 +199,7 @@ test('options: key and usage first, two columns, one on a narrow window, in read
   const boxes = async (width) => {
     await options.setViewportSize({ width, height: 800 });
     await sleep(100);
-    return options.evaluate(() => Object.fromEntries([...document.querySelectorAll('main section')].map(({ id, offsetLeft, offsetTop, offsetWidth }) => [id, { left: offsetLeft, top: offsetTop, width: offsetWidth }])));
+    return options.evaluate(() => Object.fromEntries([...document.querySelectorAll('main section:not(#start)')].map(({ id, offsetLeft, offsetTop, offsetWidth }) => [id, { left: offsetLeft, top: offsetTop, width: offsetWidth }])));
   };
   const wide = await boxes(1100);
   assert.deepEqual(Object.keys(wide).slice(0, 2), ['key', 'limit']);

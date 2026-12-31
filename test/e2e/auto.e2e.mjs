@@ -238,16 +238,15 @@ test('"Try again" really asks Claude, also when its connection was missing befor
 
 test('option off: the popover explains only the error that is shown', async () => {
   await browser.ask({ type: 'settings-save', patch: { autoAi: false } });
-  await browser.ask({ type: 'key-delete' });
+  browser.mock.fail = [400, { error: { code: 400, message: 'API key not valid.', details: [{ reason: 'API_KEY_INVALID' }] } }];
   const { page } = await start('server');
-  await state(page, (b) => b.problem === 'No Google key yet', 'no key');
+  await state(page, (b) => b.problem === 'Invalid Google key', 'wrong key');
   await shortcut(page);
   await state(page, (b) => b.problem === 'Claude ran into an error' && !b.busy, 'Claude\'s error');
   await page.view.click('.more');
   const { panelText } = await state(page, (b) => b.panel, 'popover');
-  await browser.ask({ type: 'key-save', key: 'AIzaMockKeyForEndToEndTests1234' });
   assert.match(panelText, /The CLI for Claude ran into an error/);
-  assert.doesNotMatch(panelText, /Google API key/);
+  assert.doesNotMatch(panelText, /Google rejected/);
   await page.close();
 });
 

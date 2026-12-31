@@ -12,7 +12,7 @@ new decisions and findings about the real Google API there.
 - `extension/worker/`: service worker. `google.js` holds every assumption about the Google API;
   `markers.js` maps tagged translations back to text nodes; `translator.js`, `flow.js`,
   `store.js`, `native.js`, `update.js` cover orchestration, pacing, settings and usage, host, update check.
-  `ai.js` picks the AI provider, `ai-api.js` talks to a service, `providers/` has one file of facts for each.
+  `engine.js` has the one rule for which engine "just translate" uses. `ai.js` picks the AI provider, `ai-api.js` talks to a service, `providers/` has one file of facts for each.
 - `extension/content/`: classic scripts (no imports) sharing `globalThis.CTE`; order is set in the manifest.
   `keys.js` runs first of all and keeps what is typed in the bubble from the page. `picker.js` is also used by the options page.
 - `extension/popup/`, `options/`, `shared/`, `_locales/en`. `shared/ai/` holds copies of `host/protocol.mjs` and
@@ -38,6 +38,7 @@ new decisions and findings about the real Google API there.
 - API keys stay in the service worker and extension pages. Never pass one to content scripts,
   URLs, logs or error messages. A key only goes to its own provider's host, in a header. Never commit a key; tests use fake ones.
 - Reserve characters in the monthly guard before each request to Google or to an AI service with a key.
+- Without a Google key the AI is the first engine. A Google key that fails never leads to an AI by itself.
 - Never switch the AI provider automatically, above all not from a CLI to a paid key.
 - Page translation has a budget per tab (60,000 characters to Google, 30,000 to an AI) that only a user
   action resets. If storage access cannot be restricted, the key must not be read or saved.

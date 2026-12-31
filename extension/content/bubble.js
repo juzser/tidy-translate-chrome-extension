@@ -127,6 +127,9 @@
     if (!event.target.closest('input, .text, .original, .senses')) event.preventDefault();
   };
 
+  /** Starts the CLI while the pointer is on its way, which saves about a second. */
+  const warmAi = () => CTE.ask({ type: 'warm' }).catch(() => {});
+
   // ---- The button next to the selection ----
 
   let button;
@@ -140,6 +143,7 @@
     mount(parent);
     button = el('button', {
       className: 'start', label: t('iconLabel'), onmousedown: keepFocus,
+      onpointerenter: () => config.first?.engine === AI && warmAi(),
       onclick: (event) => {
         if (!event.isTrusted) return;
         hideIcon();
@@ -179,8 +183,9 @@
       this.request = { text, context, source: undefined, target: undefined };
       this.anchor = anchor;
       this.keyboard = keyboard;
-      this.engine = engine; // the one whose text is wanted in the end
-      this.isAutomatic = engine === 'google' && config.autoAi; // Google and the AI start together
+      this.isFirst = engine === undefined; // just translate; false once there was an answer
+      this.wantsFirst = this.isFirst;
+      this.setEngine(engine ?? config.first?.engine);
       this.choseGoogle = false; // the user prefers Google's text in this bubble
       this.runs = {}; // per engine, while it works: { port } or, during a rate limit, { timer, end }
       this.results = {}; // per engine, for the chosen languages
@@ -188,7 +193,35 @@
       this.shown = null; // the result whose text is visible
       this.error = null; // the error that is visible
       this.build();
-      this.translate();
+      if (this.isSetUp) this.translate();
+      else this.showError({ code: 'NOT_SET_UP' });
+    }
+
+    setEngine(engine) {
+      this.isSetUp = engine !== undefined;
+      this.startedWith = engine;
+      this.engine = engine ?? 'google'; // the one whose text is wanted in the end
+      this.isAutomatic = engine === 'google' && config.autoAi; // Google and the AI start together
+    }
+
+    /** "Try again", perhaps after the user set up something else in the options. */
+    async retry() {
+      await prepare().catch(() => {});
+      if (bubble !== this) return;
+      if (this.wantsFirst && config.first?.engine !== this.startedWith) this.setEngine(config.first?.engine);
+      if (this.isSetUp) this.translate({ isAsked: true });
+      else this.showError({ code: 'NOT_SET_UP' });
+    }
+
+    /** The service worker knows better which engine is the one for "just translate". */
+    async startAnew() {
+      CTE.forgetConfig();
+      await prepare().catch(() => {});
+      if (bubble !== this) return;
+      this.stop(...Object.keys(this.runs));
+      this.setEngine(config.first?.engine);
+      if (this.isSetUp) this.translate();
+      else this.showError({ code: 'NOT_SET_UP' });
     }
 
     build() {
@@ -230,6 +263,7 @@
     /** Starts from the beginning, after opening, a change of language or an error. `isAsked`: see `start`. */
     translate({ isAsked = false } = {}) {
       this.stop(...Object.keys(this.runs));
+      if (isAsked) this.isFirst = false;
       this.errors = {};
       this.error = null;
       if (this.isAutomatic && !this.choseGoogle) {
@@ -240,6 +274,7 @@
     }
 
     useAi() {
+      if (!this.isSetUp) return void this.startAnew();
       if (this.engine !== AI) {
         this.choseGoogle = false;
         this.use(AI);
@@ -253,6 +288,7 @@
     }
 
     use(engine) {
+      this.isFirst = false; // an engine was named
       if (!this.isAutomatic) this.stop(this.engine);
       // Google's text stays readable while the AI works, but not the other way round: Google was asked for instead.
       if (this.isAutomatic && !this.results[engine] && (engine === 'google' || !this.hasWholeText)) {
@@ -272,11 +308,10 @@
       return this.shown !== null && !this.error && Object.values(this.results).includes(this.shown);
     }
 
-    /** Starts the CLI while the pointer is on its way, which saves about a second. */
     warm() {
       if (this.warmed || this.engine === AI) return;
       this.warmed = true;
-      CTE.ask({ type: 'warm' }).catch(() => {});
+      warmAi();
     }
 
     changeLanguage(which, code) {
@@ -314,6 +349,7 @@
         port.disconnect();
         if (message.type === 'done') this.onResult(engine, message);
         else if (message.type === 'skipped') this.fallBack();
+        else if (message.type === 'changed') this.startAnew();
         else this.onError(engine, message, { attempt, isAsked });
       });
       port.onDisconnect.addListener(() => {
@@ -322,10 +358,12 @@
         delete this.runs[engine];
         this.onError(engine, { code: chrome.runtime?.id ? 'DISCONNECTED' : 'RELOAD_PAGE' }, { attempt, isAsked });
       });
-      port.postMessage({ ...this.request, engine, ...(engine === AI ? { provider: config.ai.id } : {}), automatic: engine === AI && this.isAutomatic && !isAsked });
+      port.postMessage({ ...this.request, engine, ...(engine === AI ? { provider: config.ai.id } : {}), automatic: engine === AI && this.isAutomatic && !isAsked,
+        isFirst: this.isFirst && engine === (this.isAutomatic ? 'google' : this.engine) });
     }
 
     onResult(engine, result) {
+      this.isFirst = false;
       this.results[engine] = result;
       if (engine === this.engine) {
         if (this.runs.google?.timer) this.stop('google'); // not sent yet, and no longer needed
@@ -419,8 +457,9 @@
       const { code } = error;
       const press = (text, onclick) => el('button', { text, onclick });
       const settings = (section, text) => press(text, () => CTE.ask({ type: 'open-options', section }).catch(() => {}));
-      let action = press(t('retry'), () => this.translate({ isAsked: true }));
+      let action = press(t('retry'), () => this.retry());
       if (code === 'PROVIDER_CHANGED') action = press(t('withAi', config.ai.name), () => this.translate({ isAsked: true }));
+      else if (code === 'NOT_SET_UP') action = settings('start', t('setUp'));
       else if (code === 'NO_KEY') action = settings('key', t('addKey'));
       else if (['BAD_KEY', 'KEY_RESTRICTED', 'API_DISABLED', 'BILLING', 'FORBIDDEN', 'LIMIT_REACHED'].includes(code)) action = settings('key', t('openSettings'));
       else if (['HOST_MISSING', 'HOST_FORBIDDEN', 'HOST_OUTDATED', 'CLAUDE_NOT_FOUND', 'CODEX_NOT_FOUND', 'CODEX_NOT_LOGGED_IN', 'CODEX_UNSAFE', 'AI_NO_KEY'].includes(code)) action = settings('ai', t('setUp'));
@@ -448,8 +487,8 @@
       this.slot.classList.toggle('ai-busy', byAi && isWorking);
       this.slot.classList.toggle('failed', Boolean(error) && !isWorking);
       this.slot.classList.toggle('ai-failed', Boolean(aiError) && !isWorking);
-      this.slot.disabled = byAi && !error;
-      setLabel(this.slot, aiError ? t('aiFailed', config.ai.name, explainShort(aiError.code)) : t(!byAi || error ? 'withAi' : isWorking ? 'aiWorking' : 'fromAi', config.ai.name));
+      this.slot.disabled = (byAi && !error) || !this.isSetUp;
+      setLabel(this.slot, !this.isSetUp ? t('iconLabel') : aiError ? t('aiFailed', config.ai.name, explainShort(aiError.code)) : t(!byAi || error ? 'withAi' : isWorking ? 'aiWorking' : 'fromAi', config.ai.name));
       if (this.panel) this.fillPanel();
       this.move();
     }
@@ -581,7 +620,8 @@
       this.menu.replaceChildren(
         ...(other ? [press('swap', 'swap', t('useTarget', CTE.languageName(other)), () => this.changeLanguage('target', other))] : []),
         press('copy', 'copy', t('copy'), () => this.copy(), !result),
-        this.engine === AI ? press('engine', 'translate', t('withGoogle'), () => this.useGoogle()) : press('engine', 'ai', t(aiError ? 'aiRetry' : 'withAi', config.ai.name), () => this.useAi()),
+        ...(this.engine === AI && config.hasGoogle ? [press('engine', 'translate', t('withGoogle'), () => this.useGoogle())] : []),
+        ...(this.engine !== AI && this.isSetUp ? [press('engine', 'ai', t(aiError ? 'aiRetry' : 'withAi', config.ai.name), () => this.useAi())] : []),
         press('settings', 'settings', t('openSettings'), () => CTE.ask({ type: 'open-options' }).catch(() => {})),
       );
       if (focused && !this.panel.querySelector(':focus') && !this.list) (this.panel.querySelector(`[data-name="${focused}"]:not(:disabled)`) ?? this.pickers.source.button).focus();
@@ -635,6 +675,10 @@
     if (isSame()) return bubble.useAi();
     try {
       await prepare();
+      if (!request.engine && !config.first) { // perhaps set up a moment ago
+        CTE.forgetConfig();
+        await prepare();
+      }
     } catch {
       return; // the extension was updated or removed; the page has to be reloaded
     }
@@ -679,5 +723,14 @@
     else placeButton();
   }, { signal: CTE.life.signal });
 
+  /** For question.js, which shows something in the same place. */
+  CTE.ui = {
+    el, icon, mount, unmountIfEmpty, hasFocus,
+    async prepare() {
+      await prepare();
+      return { config, t, explain, explainShort };
+    },
+    append: (element) => root.append(element),
+  };
   CTE.bubble = { open, close, back, enter, onEvent, hasFocus, useAi: () => bubble?.useAi(), isOpen: () => bubble !== null, showIcon, hideIcon, hasIcon: () => button !== undefined };
 })();

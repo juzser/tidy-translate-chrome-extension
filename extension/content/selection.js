@@ -61,7 +61,8 @@
 
   const isUsable = (selected) => selected && selected.text.length <= MAX_CHARS && CTE.hasWords(selected.text);
 
-  function translate({ engine = 'google', keyboard = false } = {}) {
+  /** Without `engine`: the one for "just translate", which the service worker chooses. */
+  function translate({ engine, keyboard = false } = {}) {
     const selected = read();
     if (!isUsable(selected)) {
       if (keyboard) CTE.bubble.useAi(); // the page may have dropped the selection meanwhile
@@ -136,7 +137,7 @@
 
   function onKeydown(event) {
     lastAction = performance.now();
-    const handled = event.key === 'Escape' ? CTE.bubble.back() : event.key === 'Tab' && !event.shiftKey && CTE.bubble.enter();
+    const handled = event.key === 'Escape' ? CTE.question.close() || CTE.bubble.back() : event.key === 'Tab' && !event.shiftKey && CTE.bubble.enter();
     if (event.key === 'Escape') CTE.bubble.hideIcon();
     if (!handled) return;
     // The same key would otherwise also close a dialog of the page.

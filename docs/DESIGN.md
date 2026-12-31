@@ -215,3 +215,19 @@ one of the two configured, and say clearly what is missing.
 - **The selection of the page** cannot stay while a text field has the focus: Chrome has one selection, and putting it
   back ends typing. So it is remembered, put back when the list closes, and the focus then goes to the button, which does not
   disturb it. The bubble stays open meanwhile.
+
+## Version 0.3.1: usable without a Google key
+- **One rule** (`worker/engine.js`, `Engines.first`) for everything that means "just translate" (icon, shortcuts, menu, page button): Google if
+  there is a key, else the active AI if it is set up, else nothing. It never depends on whether Google works: a
+  key that fails shows its error and does not lead to a paid AI. An AI that worked or was chosen, and is broken now,
+  stays the one, so that its own error appears. Choices that name an engine are not affected.
+- Pages get the answer with their settings (`first`), and say `isFirst` in the request. If the rule gives something else by
+  then, the worker sends nothing and answers `changed`, and the bubble starts again. With an AI as the first
+  engine there is no automatic step, no Google request and no "Show Google translation".
+- **Whole pages with an AI** cost more, so `startPage` answers `{ ask: provider }` until the user said yes for that provider
+  (`pageConsents`). The popup asks inline; for the shortcut and the menu `content/question.js` asks on the page, in our closed
+  shadow root. The box gets the focus, not a button, so that an Enter meant for the page says nothing. The worker accepts
+  a yes only for the question it sent to that tab, which is kept in the session storage. "Translate with <AI>" in the
+  popup, shown when there is a Google key, names the AI and is not asked about.
+- Nothing set up: one message (`NOT_SET_UP`) everywhere, leading to `#start` in the options, a choice between Google and AI only
+  that disappears once something is set up.

@@ -18,10 +18,10 @@
 
   <section id="update" class="update" hidden></section>
 
-  <section id="no-key" class="setup" hidden>
-    <strong data-i18n="keyMissingTitle"></strong>
-    <p data-i18n="keyMissingText"></p>
-    <button id="add-key" class="primary" type="button" data-i18n="addKey"></button>
+  <section id="setup" class="setup" hidden>
+    <strong data-i18n="short_NOT_SET_UP"></strong>
+    <p data-i18n="error_NOT_SET_UP"></p>
+    <button id="set-up" class="primary" type="button" data-i18n="setUp"></button>
   </section>
 
   <section id="page">
@@ -29,10 +29,15 @@
     <button id="continue" class="primary wide" type="button" data-i18n="continuePage" hidden></button>
     <button id="main" class="primary wide" type="button"></button>
     <button id="redo" class="wide" type="button"></button>
+    <div id="ask" class="ask" role="group" aria-labelledby="ask-title" hidden>
+      <strong id="ask-title"></strong>
+      <p id="ask-text"></p>
+      <div class="ask-row"><button id="ask-yes" class="primary" type="button" data-i18n="pageAskYes"></button><button id="ask-no" type="button" data-i18n="cancel"></button></div>
+    </div>
     <p id="status" role="status"></p>
   </section>
 
-  <section class="usage">
+  <section id="google-usage" class="usage">
     <div class="line"><span data-i18n="usageShort"></span><span id="usage" class="numbers"></span></div>
     <div id="meter" class="meter"><div></div></div>
   </section>

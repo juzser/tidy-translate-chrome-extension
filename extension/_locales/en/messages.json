@@ -119,12 +119,6 @@
   "settings": {
     "message": "Settings"
   },
-  "keyMissingTitle": {
-    "message": "Google API key needed"
-  },
-  "keyMissingText": {
-    "message": "Add an API key to translate with Google."
-  },
   "usageTitle": {
     "message": "Characters sent this month"
   },
@@ -258,7 +252,7 @@
     "message": "AI translation"
   },
   "aiIntro": {
-    "message": "Optional. Choose one service for translations that Google does not get right. It runs only when you ask for it, unless you turn on automatic translation below. The extension never switches to another service by itself."
+    "message": "Choose one service. With a Google key it runs only when you ask for it, unless you turn on automatic translation below. Without one it does all translations. The extension never switches to another service by itself."
   },
   "cliCheck": {
     "message": "Check connection"
@@ -282,7 +276,7 @@
     "message": "Privacy"
   },
   "privacyText": {
-    "message": "Nothing is sent until you ask for a translation. The text you translate goes to Google. If you translate with AI, or turn on automatic translation with AI, it also goes to the service you chose, now $1 from $2, along with the text around a selection or the title of the page. Translations are not stored. If the update check is on, the extension asks GitHub every 5 days for the latest version number, without any information about you or the pages you visit."
+    "message": "Nothing is sent until you ask for a translation. With a Google key, the text you translate goes to Google. If you translate with AI, turn on automatic translation with AI, or have no Google key, it goes to the AI service you chose, now $1 from $2, along with the text around a selection or the title of the page. Translations are not stored. If the update check is on, the extension asks GitHub every 5 days for the latest version number, without any information about you or the pages you visit."
   },
   "saved": {
     "message": "Saved"
@@ -736,5 +730,47 @@
   },
   "error_PROVIDER_CHANGED": {
     "message": "You switched to $1 in the meantime, so nothing was sent. Start again to use $1."
+  },
+  "short_NOT_SET_UP": {
+    "message": "Set up a translation service"
+  },
+  "error_NOT_SET_UP": {
+    "message": "Choose Google Translate or an AI in Settings to start translating."
+  },
+  "pageAsk": {
+    "message": "Translate whole pages with $1?"
+  },
+  "pageAskPlan": {
+    "message": "This uses more of your plan than a selection does."
+  },
+  "pageAskKey": {
+    "message": "A page is much more text than a selection, and it is billed to your API key."
+  },
+  "pageAskYes": {
+    "message": "Translate"
+  },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "close": {
+    "message": "Close"
+  },
+  "startTitle": {
+    "message": "How do you want to translate?"
+  },
+  "startGoogle": {
+    "message": "Google Translate API"
+  },
+  "startGoogleHint": {
+    "message": "Fast. Needs a Google Cloud key. You can add an AI for better translations later."
+  },
+  "startAi": {
+    "message": "AI only"
+  },
+  "startAiHint": {
+    "message": "Uses your Claude or ChatGPT plan, or an AI API key. Slower."
+  },
+  "keyOptional": {
+    "message": "Optional: $1 is set up, so you can translate without this key. With it, Google answers first and faster."
   }
 }

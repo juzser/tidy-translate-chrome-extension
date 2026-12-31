@@ -8,6 +8,8 @@ const REFRESH_MS = 600;
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 let state = await ask({ type: 'state' });
 let page = null;
+let asks = null; // the provider the question is about
+let problem = null; // why the page could not be started
 let target = state.settings.primary;
 setTheme(state.settings.theme);
 const t = localize();
@@ -26,7 +28,7 @@ function showTargets() {
     const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'target', value: code, checked: code === target });
     input.addEventListener('change', () => {
       target = code;
-      if (page?.active) start(isAiPage() ? 'ai' : 'google');
+      if (page?.active) start(isAiPage() ? 'ai' : state.keyEnd ? 'google' : undefined);
     });
     const label = document.createElement('label');
     label.append(input, nameOf(code));
@@ -41,6 +43,7 @@ const isPaused = () => Boolean(page?.active && (page.budgetPaused || page.error?
 /** The line under the buttons, and whether it is an error. */
 function statusText() {
   if (!page) return [t('pageUnavailable'), false];
+  if (problem) return [t(`error_${problem}`, activeProvider().name), true];
   if (isPaused()) return [t('error_PAUSED'), false];
   if (page.error) return [t(`error_${page.error.code}`, activeProvider().name), true];
   if (!page.active) return ['', false];
@@ -51,34 +54,41 @@ function statusText() {
 }
 
 function render() {
-  const { settings, keyEnd, usage } = state;
+  const { settings, keyEnd, usage, first } = state;
   const { name, title } = activeProvider();
   const about = state.providers.find(({ id }) => id === settings.aiProvider);
   const translated = Boolean(page && (page.active || page.changed > 0));
   showUpdateNotice($('update'), state, t, { isOpen: false, onDismiss: refresh });
   $('continue').hidden = !isPaused();
-  $('no-key').hidden = Boolean(keyEnd);
-  $('main').disabled = !page || (!translated && !keyEnd);
+  $('setup').hidden = first !== null;
+  $('main').disabled = !page || (!translated && !first);
   $('main').textContent = translated ? t('showOriginal') : t('translatePage');
   $('main').classList.toggle('primary', !translated);
   const redoWith = isAiPage() ? 'google' : 'ai';
   $('redo').dataset.engine = redoWith;
-  $('redo').disabled = !page || (redoWith === 'google' && !keyEnd);
+  $('redo').disabled = !page;
+  // Without a Google key the main button already uses the AI, and there is nothing to go back to.
+  $('redo').hidden = !first || (!keyEnd && (redoWith === 'google' || !page?.active));
+  if (asks !== settings.aiProvider) asks = null; // another one was chosen meanwhile
+  $('ask').hidden = !asks;
+  $('ask-title').textContent = t('pageAsk', name);
+  $('ask-text').textContent = t(activeProvider().via === 'host' ? 'pageAskPlan' : 'pageAskKey');
   $('redo').textContent = redoWith === 'google' ? t('redoGoogle') : t(page?.active ? 'redoAi' : 'withAi', name);
   const [text, isError] = statusText();
   if ($('status').textContent !== text) $('status').textContent = text;
   $('status').classList.toggle('error', isError);
 
+  $('google-usage').hidden = !keyEnd && first !== null;
   $('usage').textContent = t('usageValue', formatNumber(usage.chars), formatNumber(settings.monthlyLimit));
   showMeter($('meter'), usage, settings.monthlyLimit);
   $('google').textContent = keyEnd ? t('engineReady') : t('engineNoKey');
-  $('google').className = `state ${keyEnd ? 'good' : 'bad'}`;
+  $('google').className = `state ${keyEnd ? 'good' : first ? '' : 'bad'}`;
   // Without a contact so far nothing is known about a CLI; a key is there or not.
-  const problem = about.hostState && about.hostState !== 'OK' ? about.hostState : null;
+  const broken = about.hostState && about.hostState !== 'OK' ? about.hostState : null;
   $('ai-name').textContent = title;
-  $('ai').textContent = about.isSetUp ? t(problem ? 'engineOutdated' : 'engineReady') : t(problem ? 'engineProblem' : 'hostState' in about ? 'engineUnknown' : 'engineNoKey');
-  $('ai').className = `state ${about.isSetUp && !problem ? 'good' : problem || !('hostState' in about) ? 'bad' : ''}`;
-  $('ai').title = problem ? t(`error_${problem}`, name) : '';
+  $('ai').textContent = about.isSetUp ? t(broken ? 'engineOutdated' : 'engineReady') : t(broken ? 'engineProblem' : 'hostState' in about ? 'engineUnknown' : 'engineNoKey');
+  $('ai').className = `state ${about.isSetUp && !broken ? 'good' : broken || !('hostState' in about) ? 'bad' : ''}`;
+  $('ai').title = broken ? t(`error_${broken}`, name) : '';
   $('ai-usage').hidden = !about.usage;
   if (about.usage) $('ai-chars').textContent = t('usageValue', formatNumber(about.usage.chars), formatNumber(about.limit));
   $('show-icon').checked = settings.showIcon;
@@ -89,15 +99,21 @@ async function refresh() {
   render();
 }
 
-async function start(engine) {
+/** Without `engine`: just translate. */
+async function start(engine, { allowed = false } = {}) {
   $('main').disabled = $('redo').disabled = true;
   const { aiProvider: provider } = state.settings; // the one the button names
-  await ask({ type: 'page-start', tabId: tab.id, engine, provider, target }).catch(() => {}); // changed meanwhile: the new name is shown
+  problem = asks = null;
+  try {
+    asks = (await ask({ type: 'page-start', tabId: tab.id, engine, provider, target, allowed }))?.ask ?? null;
+  } catch ({ code }) {
+    if (!['PROVIDER_CHANGED', 'NOT_SET_UP'].includes(code)) problem = code; // these two show by themselves
+  }
   await refresh();
 }
 
 $('main').addEventListener('click', async () => {
-  if (!page.active && page.changed === 0) return start('google');
+  if (!page.active && page.changed === 0) return start();
   await ask({ type: 'page-restore', tabId: tab.id });
   await refresh();
 });
@@ -107,7 +123,12 @@ $('continue').addEventListener('click', async () => {
 });
 $('redo').addEventListener('click', () => start($('redo').dataset.engine));
 $('settings').addEventListener('click', () => openOptions(''));
-$('add-key').addEventListener('click', () => openOptions('#key'));
+$('set-up').addEventListener('click', () => openOptions('#start'));
+$('ask-yes').addEventListener('click', () => start('ai', { allowed: true }));
+$('ask-no').addEventListener('click', () => {
+  asks = null;
+  render();
+});
 $('ai').addEventListener('click', () => openOptions('#ai'));
 $('show-icon').addEventListener('change', () => ask({ type: 'settings-save', patch: { showIcon: $('show-icon').checked } }));
 

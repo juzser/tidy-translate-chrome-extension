@@ -61,6 +61,16 @@ button { cursor: pointer; }
 .menu button:hover:not(:disabled) { background: var(--soft); }
 .menu button:disabled { opacity: .45; cursor: default; }
 .menu svg { color: var(--muted); flex: none; }
-@media (prefers-reduced-motion: reduce) { .start, .bubble, .panel { animation: none; } .spin, .slot.ai-busy::after { animation-duration: 2.4s; } }
+.question { position: fixed; top: 16px; right: 16px; width: min(320px, calc(100vw - 32px)); padding: 15px 16px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); box-shadow: var(--shadow); animation: appear .12s ease-out; }
+.question:focus-visible { outline: none; }
+.question strong { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 600; }
+.question strong svg { flex: none; color: var(--ai); }
+.question p { margin: 6px 0 13px; color: var(--muted); }
+.question-row { display: flex; gap: 8px; }
+.question-row button { height: 32px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px; background: none; font-weight: 500; }
+.question-row button:hover { background: var(--soft); }
+.question-row button.primary { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.question-row button:focus-visible { outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .start, .bubble, .panel, .question { animation: none; } .spin, .slot.ai-busy::after { animation-duration: 2.4s; } }
 `;
 })();

@@ -18,6 +18,7 @@
         sendResponse(CTE.page.status());
         break;
       case 'page-start':
+        CTE.question.close();
         CTE.page.start(message);
         break;
       case 'page-continue':
@@ -34,11 +35,15 @@
       case 'selection':
         if (!message.keyboard || hasFocus()) CTE.selection.translate(message);
         break;
+      case 'page-question':
+        CTE.question.open(message);
+        break;
       case 'config-changed':
         CTE.forgetConfig();
         if (!message.providerChanged) break;
         CTE.page.providerChanged();
         CTE.bubble.close(); // it names the provider before
+        CTE.question.close();
         break;
     }
   });

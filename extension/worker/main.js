@@ -2,9 +2,10 @@ import { TranslateError, toErrorReply } from '../shared/errors.js';
 import { LANGUAGE_CODES, isLanguage } from '../shared/languages.js';
 import { PROVIDERS, providerOf } from '../shared/providers.js';
 import { Ai } from './ai.js';
+import { Engines } from './engine.js';
 import { Budget, Cooldown, Limiter, Pacer } from './flow.js';
 import { NativeClient } from './native.js';
-import { RecentLanguages, Settings, Usage, aiLimitOf, createLock } from './store.js';
+import { PageConsents, RecentLanguages, Settings, Usage, aiLimitOf, createLock } from './store.js';
 import { Updates } from './update.js';
 import { Translator, cleanSegmentsRequest, cleanTextRequest } from './translator.js';
 
@@ -25,9 +26,16 @@ const hostState = {
     return (await storage.get(name))[name] ?? null;
   },
   async set(host, state) {
-    if (await hostState.get(host) !== state) await storage.set({ [hostStateName(host)]: state });
+    const before = await hostState.get(host);
+    if (before === state) return;
+    await storage.set({ [hostStateName(host)]: state, ...([before, state].includes('OK') ? { [`${host}Worked`]: true } : {}) });
+    await tellPages();
   },
+  /** Tells a connection that was removed from one that was never there. */
+  hasWorked: async (host) => await hostState.get(host) === 'OK' || (await storage.get(`${host}Worked`))[`${host}Worked`] === true,
 };
+const engines = new Engines({ settings, hostState });
+const consents = new PageConsents(storage);
 const ai = new Ai({ settings, native: new NativeClient(), usages, hostState, version: chrome.runtime.getManifest().version });
 const translator = new Translator({ settings, usage, ai, limiter: new Limiter(2), pacer: new Pacer(), cooldown: new Cooldown(chrome.storage.session) });
 
@@ -46,17 +54,10 @@ const isContentScript = (sender) => sender.id === chrome.runtime.id && sender.ta
 
 // ---- The AI provider ----
 
-/** Whether the user may switch it on. A CLI of an older connection still works with Claude. */
-async function isSetUp({ id, via, host }) {
-  if (via === 'api') return (await settings.getKey(id).catch(() => null)) !== null;
-  const state = await hostState.get(host);
-  return state === 'OK' || (state === 'HOST_OUTDATED' && host === 'claude');
-}
-
 /** For the options page and the popup. Of a saved key they get the end only; the key itself never leaves the service worker. */
 async function describeProvider(provider) {
   const { id, via, host } = provider;
-  const about = { id, isSetUp: await isSetUp(provider) };
+  const about = { id, isSetUp: await engines.isSetUp(provider) };
   if (via === 'host') return { ...about, hostState: await hostState.get(host) };
   const [key, usage, current] = await Promise.all([settings.getKey(id).catch(() => null), usages[id].get(), settings.get()]);
   return { ...about, keyEnd: keyEndOf(key), usage, limit: aiLimitOf(current, id) };
@@ -67,6 +68,10 @@ const keyEndOf = (key) => (key ? key.slice(-4) : null);
 // ---- Pages ----
 
 const sendToTab = (tabId, message, options = {}) => chrome.tabs.sendMessage(tabId, message, options).catch(() => undefined);
+/** The pages ask again for the settings when they need them. */
+async function tellPages(news = {}) {
+  for (const tab of await chrome.tabs.query({})) sendToTab(tab.id, { type: 'config-changed', ...news });
+}
 const pageState = async (tabId) => {
   const state = await sendToTab(tabId, { type: 'page-state' }, { frameId: 0 });
   // The pause may have begun in another frame than the one that answers.
@@ -79,15 +84,49 @@ async function requireActive(provider) {
   if ((await ai.active()).id !== provider) throw new TranslateError('PROVIDER_CHANGED');
 }
 
-async function startPage(tabId, { engine = 'google', provider, target } = {}) {
-  if (engine === 'ai') await requireActive(provider);
-  if (engine === 'google') {
-    try {
-      if (!(await settings.getKey())) return void (await openOptions('#key'));
-    } catch (error) {
-      return setBadge(tabId, error.code);
+async function allowPages(provider) {
+  await requireActive(provider);
+  await consents.add(provider);
+}
+
+/** Questions on pages that wait for an answer; a stopped worker must not forget them. */
+const questions = {
+  name: (tabId) => `pageQuestion:${tabId}`,
+  put: (tabId, provider) => chrome.storage.session.set({ [questions.name(tabId)]: provider }),
+  async take(tabId) {
+    const name = questions.name(tabId);
+    const { [name]: provider } = await chrome.storage.session.get(name);
+    await chrome.storage.session.remove(name);
+    return provider;
+  },
+};
+
+/** What is wrong with the active AI, or null. Asks a CLI anew: the user may have repaired it. */
+async function problemOf(provider) {
+  if (provider.via === 'api') return await engines.isSetUp(provider) ? null : 'AI_NO_KEY';
+  if (await engines.isSetUp(provider)) return null;
+  const state = await ai.checkHost(provider);
+  return await engines.isSetUp(provider) ? null : state;
+}
+
+/**
+ * Without `engine` it is the one for "just translate". If that is an AI and the user never allowed whole pages with
+ * it, nothing starts and the answer is `{ ask: provider }`. Throws what is missing.
+ */
+async function startPage(tabId, { engine, provider, target } = {}) {
+  if (!engine) {
+    const first = await engines.first();
+    if (!first) throw new TranslateError('NOT_SET_UP');
+    ({ engine, provider } = first);
+    if (engine === 'ai') {
+      const problem = await problemOf(providerOf(provider));
+      if (problem) throw new TranslateError(problem);
+      if (!(await consents.has(provider))) return { ask: provider };
     }
   }
+  if (engine === 'ai') await requireActive(provider);
+  else if (!(await settings.getKey())) throw new TranslateError('NO_KEY');
+  await questions.take(tabId);
   await budget.renew(tabId);
   await setBadge(tabId, null);
   await sendToTab(tabId, { type: 'page-start', engine, provider, target: isLanguage(target) ? target : (await settings.get()).primary });
@@ -113,8 +152,18 @@ async function restorePage(tabId) {
 }
 
 async function togglePage(tabId) {
-  if ((await pageState(tabId))?.active) await restorePage(tabId);
-  else await startPage(tabId);
+  if ((await pageState(tabId))?.active) return restorePage(tabId);
+  const show = (message) => sendToTab(tabId, { type: 'page-question', ...message }, { frameId: 0 });
+  try {
+    const { ask } = await startPage(tabId) ?? {};
+    if (!ask) return;
+    await questions.put(tabId, ask);
+    await show({ provider: ask, via: providerOf(ask).via });
+  } catch ({ code }) {
+    if (code === 'NOT_SET_UP') return void (await openOptions('#start'));
+    await setBadge(tabId, code);
+    if (code !== 'STORAGE_UNSAFE') await show({ problem: code });
+  }
 }
 
 async function setBadge(tabId, errorCode) {
@@ -126,7 +175,10 @@ async function setBadge(tabId, errorCode) {
   ]).catch(() => {}); // the tab may be gone
 }
 
-chrome.tabs.onRemoved.addListener((tabId) => budget.renew(tabId));
+chrome.tabs.onRemoved.addListener((tabId) => {
+  budget.renew(tabId);
+  questions.take(tabId);
+});
 
 // ---- Updates ----
 
@@ -183,7 +235,7 @@ const fromContent = {
   async config() {
     const { primary, secondary, theme, showIcon, autoAi } = await settings.get();
     const { id, name } = await ai.active();
-    return { primary, secondary, theme, showIcon, autoAi, ai: { id, name }, recent: await recent.get(), languages: LANGUAGE_CODES, messages: await messagesForPages() };
+    return { primary, secondary, theme, showIcon, autoAi, ai: { id, name }, first: await engines.first(), hasGoogle: await settings.getKey().catch(() => true) !== null, recent: await recent.get(), languages: LANGUAGE_CODES, messages: await messagesForPages() };
   },
   async segments(message, sender) {
     const { id: tabId } = sender.tab;
@@ -210,27 +262,44 @@ const fromContent = {
     if (provider.via === 'host') await ai.checkHost(provider);
   },
   'language-chosen': rememberLanguage,
-  'open-options': async ({ section }) => void (await openOptions(['key', 'ai'].includes(section) ? `#${section}` : '')),
+  /** To the question that `togglePage` sent to this tab, and to no other: a page's process must not allow it by itself. */
+  async 'page-answer'({ provider, allowed }, sender) {
+    const { id: tabId } = sender.tab;
+    if (sender.frameId !== 0 || await questions.take(tabId) !== provider || allowed !== true) return;
+    try {
+      await allowPages(provider);
+    } catch {
+      return togglePage(tabId); // changed meanwhile: about the new one the user has to be asked too
+    }
+    await startPage(tabId, { engine: 'ai', provider });
+  },
+  'open-options': async ({ section }) => void (await openOptions(['start', 'key', 'ai'].includes(section) ? `#${section}` : '')),
 };
 
 const fromOwnPages = {
   async state() {
-    const [key, current, used, providers, latest, update, canUpdate] = await Promise.all([settings.getKey().catch(() => null), settings.get(), usage.get(), Promise.all(PROVIDERS.map(describeProvider)), recent.get(), updates.notice(), isManualInstall()]);
-    return { settings: current, keyEnd: keyEndOf(key), usage: used, providers, recent: latest, update, canUpdate, languages: LANGUAGE_CODES };
+    const [key, current, used, providers, first, latest, update, canUpdate] = await Promise.all([settings.getKey().catch(() => null), settings.get(), usage.get(), Promise.all(PROVIDERS.map(describeProvider)), engines.first(), recent.get(), updates.notice(), isManualInstall()]);
+    return { settings: current, keyEnd: keyEndOf(key), usage: used, providers, first, recent: latest, update, canUpdate, languages: LANGUAGE_CODES };
   },
   async 'settings-save'({ patch }) {
     const { aiProvider: before } = await settings.get();
     const wanted = providerOf(patch?.aiProvider);
-    if (wanted && wanted.id !== before && !(await isSetUp(wanted))) throw new TranslateError(wanted.via === 'api' ? 'AI_NO_KEY' : 'HOST_MISSING');
+    if (wanted && wanted.id !== before && !(await engines.isSetUp(wanted))) throw new TranslateError(wanted.via === 'api' ? 'AI_NO_KEY' : 'HOST_MISSING');
     const after = await settings.update(patch);
     const providerChanged = after.aiProvider !== before;
     if (providerChanged) await createMenus();
-    for (const tab of await chrome.tabs.query({})) sendToTab(tab.id, { type: 'config-changed', providerChanged });
+    await tellPages({ providerChanged });
     return after;
   },
   // `provider`: the id of one that takes a key, or nothing for Google Cloud Translation.
-  'key-save': ({ key, provider }) => settings.setKey(key, keyOwner(provider)),
-  'key-delete': ({ provider }) => settings.deleteKey(keyOwner(provider)),
+  async 'key-save'({ key, provider }) {
+    await settings.setKey(key, keyOwner(provider));
+    await tellPages();
+  },
+  async 'key-delete'({ provider }) {
+    await settings.deleteKey(keyOwner(provider));
+    await tellPages();
+  },
   async 'key-test'({ provider }) {
     if (keyOwner(provider)) return ai.test(provider).then(() => ({ ok: true }), (error) => ({ ok: false, error: toErrorReply(error) }));
     const key = await settings.getKey();
@@ -248,7 +317,11 @@ const fromOwnPages = {
     await showUpdateBadge();
   },
   'page-state': ({ tabId }) => pageState(tabId),
-  'page-start': ({ tabId, engine, provider, target }) => startPage(tabId, { engine: engine === 'ai' ? 'ai' : 'google', provider, target }),
+  // No `engine`: just translate. `allowed`: the user said yes to whole pages with this provider.
+  async 'page-start'({ tabId, engine, provider, target, allowed }) {
+    if (allowed) await allowPages(provider);
+    return startPage(tabId, { engine: ['google', 'ai'].includes(engine) ? engine : undefined, provider, target });
+  },
   'page-continue': ({ tabId }) => continuePage(tabId),
   'page-restore': ({ tabId }) => restorePage(tabId),
 };
@@ -266,6 +339,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 /** For requests to the AI that the user did not ask for one by one. */
 const isAutomaticAllowed = async () => (await settings.get()).autoAi && ai.isReady(await ai.active());
 
+const isSame = (first, { engine, provider }) => first?.engine === engine && (engine === 'google' || first.provider === provider);
+
 /** One port per card translation: it carries the streamed text, and closing it cancels. */
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== 'text' || !isContentScript(port.sender)) return port.disconnect();
@@ -280,6 +355,8 @@ chrome.runtime.onConnect.addListener((port) => {
     started = true;
     try {
       const request = cleanTextRequest(message);
+      // "Just translate" was pressed, and the page may not know what was set up or removed since.
+      if (message.isFirst === true && !isSame(await engines.first(), request)) return post({ type: 'changed' });
       if (message.automatic === true && !(await isAutomaticAllowed())) return post({ type: 'skipped' });
       const reply = await translator.text(request, {
         signal: abort.signal,
@@ -322,7 +399,7 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
   injectIntoOpenTabs();
   if (reason === 'update') indexedDB.deleteDatabase('translations'); // version 0.1.0 stored translations
   createMenus();
-  if (reason === 'install') openOptions('#key');
+  if (reason === 'install') openOptions('#start');
   // The connection to a CLI is installed separately and may now be older than the extension.
   else for (const provider of PROVIDERS.filter(({ via }) => via === 'host')) hostState.get(provider.host).then((state) => ['OK', 'HOST_OUTDATED'].includes(state) && ai.checkHost(provider));
 });
@@ -333,11 +410,11 @@ chrome.contextMenus.onClicked.addListener(async ({ menuItemId, frameId }, tab) =
   const [item, provider] = menuItemId.split(':'); // the provider its title named
   if (provider && (await ai.active()).id !== provider) return; // changed at this very moment; the menu is being renamed
   if (item === 'paragraphAi') await translateParagraph(tab.id, frameId, provider);
-  else await sendToTab(tab.id, { type: 'selection', engine: provider ? 'ai' : 'google' }, { frameId });
+  else await sendToTab(tab.id, { type: 'selection', engine: provider ? 'ai' : undefined }, { frameId });
 });
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (!tab?.id) return;
   if (command === 'translate-page') await togglePage(tab.id);
-  else await sendToTab(tab.id, { type: 'selection', keyboard: true, engine: 'google' });
+  else await sendToTab(tab.id, { type: 'selection', keyboard: true });
 });

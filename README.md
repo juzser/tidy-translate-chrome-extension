@@ -39,13 +39,15 @@ Tidy Translate is not in the Chrome Web Store yet. Install the ZIP in about two 
 
 1. Download `tidy-translate-<version>.zip` from the [latest release](https://github.com/juzser/tidy-translate-chrome-extension/releases/latest) and unzip it into a folder you will keep.
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the unzipped `tidy-translate` folder.
-3. In the settings page that opens, paste your Google Cloud Translation API key, then click **Save** and **Test key**.
-4. Optional, for AI: choose a service under **AI translation** in settings. With an API key, paste the key there. To use your Claude or ChatGPT plan instead, paste this into a terminal, from any folder. It connects the [Claude Code](https://code.claude.com) or [Codex](https://developers.openai.com/codex/cli) CLI on your computer. It needs macOS or Linux, Node 22+ and Git.
+3. In the settings page that opens, choose how to translate. You need one of the two, and can use both:
+   - **Google Translate API:** fast. Paste your Google Cloud Translation API key, then click **Save** and **Test key**.
+   - **AI only:** no Google key needed, but slower. Continue with step 4.
+4. For AI, choose a service under **AI translation** in settings. With an API key, paste the key there. To use your Claude or ChatGPT plan instead, paste this into a terminal, from any folder. It connects the [Claude Code](https://code.claude.com) or [Codex](https://developers.openai.com/codex/cli) CLI on your computer. It needs macOS or Linux, Node 22+ and Git.
    ```sh
-   npx --yes github:juzser/tidy-translate-chrome-extension#v0.3.0
+   npx --yes github:juzser/tidy-translate-chrome-extension#v0.3.1
    ```
 
-You need the Google key, an AI, or both. The [installation guide](INSTALLATION.md) covers creating the key, the AI services, costs, key safety, updating and troubleshooting.
+The [installation guide](INSTALLATION.md) covers creating the key, the AI services, costs, key safety, updating and troubleshooting.
 
 ## Shortcuts
 
@@ -61,8 +63,8 @@ Change them at `chrome://extensions/shortcuts`.
 ## Privacy
 
 - **No page text is sent until you ask for a translation.** There is no tracking and no server of ours.
-- **Google** receives the text you translate. For a page, that is the part you are viewing and what comes near as you scroll.
-- **The AI service you chose** (Anthropic, OpenAI, Google or DeepSeek) receives text only when you ask for AI, or for every selection you translate once you turn on automatic translation with AI (off by default): the text, plus up to 1,000 characters around a selection or the page title.
+- **Google** receives the text you translate, if you added a Google key. For a page, that is the part you are viewing and what comes near as you scroll.
+- **The AI service you chose** (Anthropic, OpenAI, Google or DeepSeek) receives text only when you ask for AI, for every selection you translate once you turn on automatic translation with AI (off by default), or for everything you translate if you have no Google key: the text, plus up to 1,000 characters around a selection or the page title.
 - **Your API keys** stay in the extension's storage on your computer, where web pages cannot read them. Each is only sent to its own service. Chrome does not encrypt that storage.
 - **Translations are not stored.** They are gone when you close or reload the page.
 - **GitHub** is asked every 5 days whether a new version is out. The request carries nothing about you or your pages beyond what any web request shows, such as your IP address. You can turn it off in settings.
@@ -71,7 +73,7 @@ Change them at `chrome://extensions/shortcuts`.
 
 **Is it free?** The extension is. Google includes 500,000 characters a month and charges after that ([pricing](https://cloud.google.com/translate/pricing)). The extension stops at 450,000 by default. An AI uses your Claude or ChatGPT plan, or is billed to your API key, and automatic translation uses it for every selection you translate. With a key, the extension stops at 300,000 characters a month by default.
 
-**Can I use it without a Google key?** Yes, with an AI only. It is slower.
+**Can I use it without a Google key?** Yes. Set up an AI under **AI translation** in settings and leave the Google key empty. The icon, the shortcuts and the page button then use the AI, and nothing goes to Google Translate. It is slower, and whole pages use much more of your plan or API key, so the extension asks once before the first page. If you do have a Google key and it fails, you see the error: the extension does not turn to the AI by itself.
 
 **Why does it ask to read data on all websites?** It has to read the text you select or translate, on any page. The text is only sent when you ask.
 

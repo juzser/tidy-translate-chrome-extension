@@ -10,7 +10,7 @@ header p { color: var(--muted); }
 section { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 20px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); scroll-margin-top: 16px; }
 h2 { font-size: 15px; font-weight: 600; }
 section > p { color: var(--muted); }
-h2 + p { margin-top: -6px; }
+h2 + p, h2 + [hidden] + p { margin-top: -6px; }
 form label { display: block; margin-bottom: 5px; font-weight: 500; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .field { position: relative; flex: 1; min-width: 220px; }
@@ -44,6 +44,11 @@ kbd { padding: 2px 8px; border: 1px solid var(--line); border-bottom-width: 2px;
 dd.none { color: var(--muted); }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 12px); padding: 8px 16px; border-radius: 10px; background: var(--text); color: var(--bg); opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.choices button { display: grid; align-content: start; height: auto; padding: 13px 16px 14px; border-radius: 11px; text-align: left; white-space: normal; font-weight: 400; }
+.choices button:hover:not(:disabled) { border-color: var(--accent); }
+.choices strong { font-weight: 600; }
+section > p.optional { padding: 8px 11px; border-radius: 9px; background: var(--soft); color: var(--text); font-size: 13px; }
 #providers { border: 1px solid var(--line); border-radius: 11px; }
 .provider + .provider { border-top: 1px solid var(--line); }
 .head { display: flex; align-items: center; gap: 12px; padding: 0 13px 0 0; }

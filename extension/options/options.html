@@ -22,9 +22,18 @@
 
     <aside id="update" class="update" hidden></aside>
 
+    <section id="start" hidden>
+      <h2 data-i18n="startTitle"></h2>
+      <div class="choices">
+        <button id="start-google" type="button"><strong data-i18n="startGoogle"></strong><small data-i18n="startGoogleHint"></small></button>
+        <button id="start-ai" type="button"><strong data-i18n="startAi"></strong><small data-i18n="startAiHint"></small></button>
+      </div>
+    </section>
+
     <div class="columns top">
       <section id="key">
         <h2 data-i18n="keyTitle"></h2>
+        <p id="key-optional" class="optional" hidden></p>
         <p data-i18n="keyIntro"></p>
         <form id="key-form" autocomplete="off">
           <label for="key-input" data-i18n="keyLabel"></label>
