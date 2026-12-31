@@ -1,0 +1,29 @@
+body { width: 320px; background: var(--bg); }
+header { display: flex; align-items: center; gap: 9px; padding: 14px 12px 12px 16px; }
+h1 { flex: 1; font-size: 15px; font-weight: 600; }
+.square { width: 32px; padding: 0; border: 0; display: grid; place-items: center; color: var(--muted); }
+section { padding: 0 16px 14px; }
+.setup { margin: 0 16px 14px; padding: 12px 14px 14px; border: 1px solid var(--warn-line); border-radius: 11px; background: var(--warn-bg); }
+.setup p { margin: 2px 0 11px; color: var(--muted); }
+#page { display: grid; gap: 8px; }
+.wide { width: 100%; height: 38px; }
+.segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: 10px; background: var(--soft); }
+.segmented label { position: relative; padding: 5px 8px; border-radius: 7px; text-align: center; color: var(--muted); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.segmented label:has(:checked) { background: var(--bg); color: var(--text); font-weight: 500; box-shadow: 0 1px 2px rgb(0 0 0 / 14%); }
+:root[data-theme="dark"] .segmented label:has(:checked) { background: #444a50; }
+.segmented label:has(:focus-visible) { outline: 2px solid var(--accent); }
+#status { color: var(--muted); font-size: 13px; }
+#status:empty { display: none; }
+#status.error { color: var(--danger); }
+.usage, .engines { border-top: 1px solid var(--line); padding-top: 12px; }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 24px; font-size: 13px; }
+.usage .meter { margin-top: 7px; }
+.usage .numbers { color: var(--muted); }
+.engines { display: grid; gap: 7px; }
+.state { display: inline-flex; align-items: center; gap: 7px; height: auto; padding: 0; border: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 400; }
+.state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #a9b0b7; }
+.state.good::before { background: #1a9c80; }
+.state.bad::before { background: #d08a1d; }
+button.state:hover:not(:disabled) { background: none; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.update { margin: 0 16px 14px; padding: 10px 13px 11px; }

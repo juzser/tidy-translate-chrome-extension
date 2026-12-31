@@ -1,0 +1,560 @@
+{
+  "appName": {
+    "message": "Tidy Translate"
+  },
+  "appDescription": {
+    "message": "Translate selected text and whole web pages in place, with automatic language detection."
+  },
+  "commandSelection": {
+    "message": "Translate selection (press again to use Claude)"
+  },
+  "commandPage": {
+    "message": "Translate page or show original"
+  },
+  "menu_selection": {
+    "message": "Translate selection"
+  },
+  "menu_selectionClaude": {
+    "message": "Translate selection with Claude"
+  },
+  "menu_page": {
+    "message": "Translate page / Show original"
+  },
+  "menu_paragraphClaude": {
+    "message": "Retranslate paragraph with Claude"
+  },
+  "bubble": {
+    "message": "Translation"
+  },
+  "iconLabel": {
+    "message": "Translate selection"
+  },
+  "more": {
+    "message": "More options"
+  },
+  "details": {
+    "message": "Translation details"
+  },
+  "original": {
+    "message": "Original"
+  },
+  "fromClaude": {
+    "message": "Translated by Claude"
+  },
+  "sourceLabel": {
+    "message": "Source language"
+  },
+  "targetLabel": {
+    "message": "Translate to"
+  },
+  "autoDetect": {
+    "message": "Detect automatically"
+  },
+  "useTarget": {
+    "message": "Translate to $1"
+  },
+  "copy": {
+    "message": "Copy"
+  },
+  "copied": {
+    "message": "Copied"
+  },
+  "retry": {
+    "message": "Try again"
+  },
+  "withClaude": {
+    "message": "Translate with Claude"
+  },
+  "withGoogle": {
+    "message": "Show Google translation"
+  },
+  "translating": {
+    "message": "Translating…"
+  },
+  "claudeWorking": {
+    "message": "Claude is translating…"
+  },
+  "waitingSeconds": {
+    "message": "Google's rate limit reached. Retrying in $1 s"
+  },
+  "addKey": {
+    "message": "Add key"
+  },
+  "setUp": {
+    "message": "Set up"
+  },
+  "openSettings": {
+    "message": "Settings"
+  },
+  "translatePage": {
+    "message": "Translate this page"
+  },
+  "showOriginal": {
+    "message": "Show original"
+  },
+  "redoClaude": {
+    "message": "Retranslate with Claude"
+  },
+  "redoGoogle": {
+    "message": "Retranslate with Google"
+  },
+  "pageWorking": {
+    "message": "Translating…"
+  },
+  "pageWaiting": {
+    "message": "Google's rate limit reached. Translation will resume automatically."
+  },
+  "pageDone": {
+    "message": "Translated. Scroll down to translate more."
+  },
+  "pageNothing": {
+    "message": "No text to translate yet."
+  },
+  "pageFailed": {
+    "message": "Passages not translated: $1"
+  },
+  "pageUnavailable": {
+    "message": "This page cannot be translated. If it is a regular web page, reload it and try again."
+  },
+  "settings": {
+    "message": "Settings"
+  },
+  "keyMissingTitle": {
+    "message": "Google API key needed"
+  },
+  "keyMissingText": {
+    "message": "Add an API key to translate with Google."
+  },
+  "usageTitle": {
+    "message": "Characters sent this month"
+  },
+  "usageValue": {
+    "message": "$1 / $2"
+  },
+  "engineReady": {
+    "message": "Ready"
+  },
+  "engineNoKey": {
+    "message": "No key"
+  },
+  "engineUnknown": {
+    "message": "Not checked yet"
+  },
+  "engineProblem": {
+    "message": "Unavailable"
+  },
+  "showIconLabel": {
+    "message": "Show icon when text is selected"
+  },
+  "showIconHint": {
+    "message": "When this is off, you can still use the shortcut and the right-click menu."
+  },
+  "optionsTitle": {
+    "message": "Settings"
+  },
+  "keyTitle": {
+    "message": "Google Cloud Translation API key"
+  },
+  "keyIntro": {
+    "message": "Your key is stored only on this computer and sent only to Google. Create one in the Google Cloud Console, enable the Cloud Translation API, and restrict the key to that API."
+  },
+  "keyLabel": {
+    "message": "API key"
+  },
+  "keyPlaceholder": {
+    "message": "Paste your key here"
+  },
+  "keySaved": {
+    "message": "Saved key ending in $1"
+  },
+  "keyReplace": {
+    "message": "Paste a new key to replace it"
+  },
+  "keyShow": {
+    "message": "Show"
+  },
+  "keyHide": {
+    "message": "Hide"
+  },
+  "keySave": {
+    "message": "Save"
+  },
+  "keyTest": {
+    "message": "Test key"
+  },
+  "keyDelete": {
+    "message": "Delete key"
+  },
+  "keyDeleted": {
+    "message": "Key deleted."
+  },
+  "keySavedNow": {
+    "message": "Saved. Click “Test key” to try it."
+  },
+  "keyTesting": {
+    "message": "Sending a short test translation…"
+  },
+  "keyWorks": {
+    "message": "The key works."
+  },
+  "keyQuota": {
+    "message": "Google accepted the key, but your project's Cloud Translation quota is blocking requests. Wait a minute and try again. If it keeps happening, check the project's quotas and billing."
+  },
+  "linkConsole": {
+    "message": "Create a key"
+  },
+  "linkQuota": {
+    "message": "View quotas"
+  },
+  "linkBilling": {
+    "message": "View billing"
+  },
+  "languagesTitle": {
+    "message": "Languages"
+  },
+  "languagesIntro": {
+    "message": "The source language is always detected automatically. Text in your primary language is translated into the secondary one. Everything else is translated into your primary language."
+  },
+  "primaryLabel": {
+    "message": "Primary language"
+  },
+  "secondaryLabel": {
+    "message": "Secondary language"
+  },
+  "appearanceTitle": {
+    "message": "Appearance"
+  },
+  "themeLabel": {
+    "message": "Theme"
+  },
+  "theme_auto": {
+    "message": "System"
+  },
+  "theme_light": {
+    "message": "Light"
+  },
+  "theme_dark": {
+    "message": "Dark"
+  },
+  "limitTitle": {
+    "message": "Usage limit"
+  },
+  "limitIntro": {
+    "message": "When you reach the limit, nothing more is sent to Google until next month. Google usually includes 500,000 free characters a month, shared across your billing account."
+  },
+  "limitLabel": {
+    "message": "Monthly character limit"
+  },
+  "limitWarning": {
+    "message": "Google may charge you above 500,000 characters."
+  },
+  "limitInvalid": {
+    "message": "Enter a whole number, 0 or higher."
+  },
+  "claudeTitle": {
+    "message": "Claude"
+  },
+  "claudeIntro": {
+    "message": "Optional. This connects the extension to the Claude CLI already on your computer. It does not install Claude itself. Claude runs only when you ask for it."
+  },
+  "claudeCheck": {
+    "message": "Check connection"
+  },
+  "claudeChecking": {
+    "message": "Checking…"
+  },
+  "claudeWorks": {
+    "message": "Connected to the Claude CLI."
+  },
+  "shortcutsTitle": {
+    "message": "Keyboard shortcuts"
+  },
+  "shortcutsChange": {
+    "message": "Change shortcuts"
+  },
+  "shortcutNone": {
+    "message": "Not set"
+  },
+  "privacyTitle": {
+    "message": "Privacy"
+  },
+  "privacyText": {
+    "message": "Nothing is sent until you ask for a translation. The text you translate goes to Google. If you choose Claude, it goes to Anthropic, along with the text around a selection or the title of the page. Translations are not stored. If the update check is on, the extension asks GitHub once a day for the latest version number, without any information about you or the pages you visit."
+  },
+  "saved": {
+    "message": "Saved"
+  },
+  "short_NO_KEY": {
+    "message": "No Google key yet"
+  },
+  "error_NO_KEY": {
+    "message": "Add a Google API key in Settings to start translating."
+  },
+  "short_KEY_FORMAT": {
+    "message": "This is not a valid key"
+  },
+  "error_KEY_FORMAT": {
+    "message": "This does not look like an API key. Copy it again without any spaces."
+  },
+  "short_BAD_KEY": {
+    "message": "Invalid Google key"
+  },
+  "error_BAD_KEY": {
+    "message": "Google rejected this key. Check it in Settings."
+  },
+  "short_KEY_RESTRICTED": {
+    "message": "Google key is restricted"
+  },
+  "error_KEY_RESTRICTED": {
+    "message": "This key's restrictions block the request. Allow the Cloud Translation API under API restrictions, and set application restrictions to None."
+  },
+  "short_API_DISABLED": {
+    "message": "Translation API not enabled"
+  },
+  "error_API_DISABLED": {
+    "message": "The Cloud Translation API is not enabled for your Google project. Enable it and wait a few minutes."
+  },
+  "short_BILLING": {
+    "message": "Google billing not enabled"
+  },
+  "error_BILLING": {
+    "message": "Billing is not enabled for your Google project. Cloud Translation needs a billing account, even for free usage."
+  },
+  "short_FORBIDDEN": {
+    "message": "Google refused the request"
+  },
+  "error_FORBIDDEN": {
+    "message": "Google refused the request. Check the permissions of your key and project."
+  },
+  "short_RATE_LIMITED": {
+    "message": "Google's rate limit reached"
+  },
+  "error_RATE_LIMITED": {
+    "message": "Google's rate limit has been reached. Wait a moment and try again."
+  },
+  "short_LIMIT_REACHED": {
+    "message": "Monthly limit reached"
+  },
+  "error_LIMIT_REACHED": {
+    "message": "You have reached your monthly character limit. You can raise it in Settings."
+  },
+  "short_SERVICE": {
+    "message": "Google is having problems"
+  },
+  "error_SERVICE": {
+    "message": "Google Cloud Translation is having problems. Try again later."
+  },
+  "short_NETWORK": {
+    "message": "No connection"
+  },
+  "error_NETWORK": {
+    "message": "Could not connect. Check your network and try again."
+  },
+  "short_TIMEOUT": {
+    "message": "It took too long"
+  },
+  "error_TIMEOUT": {
+    "message": "The translation took too long. Try again."
+  },
+  "short_BAD_OUTPUT": {
+    "message": "Could not read the answer"
+  },
+  "error_BAD_OUTPUT": {
+    "message": "The translation service sent an answer that could not be read. Try again."
+  },
+  "short_BAD_REQUEST": {
+    "message": "This text cannot be translated"
+  },
+  "error_BAD_REQUEST": {
+    "message": "This text cannot be translated."
+  },
+  "short_SAME_LANGUAGE": {
+    "message": "Same source and target language"
+  },
+  "error_SAME_LANGUAGE": {
+    "message": "The source and target languages are the same. Choose a different one."
+  },
+  "short_TOO_LONG": {
+    "message": "The selection is too long"
+  },
+  "error_TOO_LONG": {
+    "message": "The selection is too long. Select less text and try again."
+  },
+  "short_INTERNAL": {
+    "message": "Something went wrong"
+  },
+  "error_INTERNAL": {
+    "message": "Something went wrong. Try again."
+  },
+  "short_DISCONNECTED": {
+    "message": "Connection interrupted"
+  },
+  "error_DISCONNECTED": {
+    "message": "The connection was interrupted. Try again."
+  },
+  "short_RELOAD_PAGE": {
+    "message": "Reload the page to continue"
+  },
+  "error_RELOAD_PAGE": {
+    "message": "The extension was updated. Reload the page to continue."
+  },
+  "short_HOST_MISSING": {
+    "message": "Claude is not set up"
+  },
+  "error_HOST_MISSING": {
+    "message": "The Claude connection is not installed on this computer. Follow the steps under Claude in Settings."
+  },
+  "short_HOST_FORBIDDEN": {
+    "message": "Reinstall the Claude connection"
+  },
+  "error_HOST_FORBIDDEN": {
+    "message": "The Claude connection was installed for a different extension. Install it again."
+  },
+  "short_HOST_STOPPED": {
+    "message": "Claude connection stopped"
+  },
+  "error_HOST_STOPPED": {
+    "message": "The Claude connection stopped unexpectedly. Try again, or reinstall it."
+  },
+  "short_CLAUDE_NOT_FOUND": {
+    "message": "Claude CLI not found"
+  },
+  "error_CLAUDE_NOT_FOUND": {
+    "message": "The Claude CLI was not found. Install it, then reinstall the Claude connection."
+  },
+  "short_CLAUDE_NOT_LOGGED_IN": {
+    "message": "Claude CLI not logged in"
+  },
+  "error_CLAUDE_NOT_LOGGED_IN": {
+    "message": "The Claude CLI is not logged in. Open Terminal, run “claude” and log in."
+  },
+  "short_CLAUDE_RATE_LIMITED": {
+    "message": "Claude usage limit reached"
+  },
+  "error_CLAUDE_RATE_LIMITED": {
+    "message": "You have reached your Claude usage limit, or the service is busy. Try again later."
+  },
+  "short_CLAUDE_TIMEOUT": {
+    "message": "Claude took too long"
+  },
+  "error_CLAUDE_TIMEOUT": {
+    "message": "Claude took too long to respond. Try again."
+  },
+  "short_CLAUDE_BAD_OUTPUT": {
+    "message": "Could not use Claude's answer"
+  },
+  "error_CLAUDE_BAD_OUTPUT": {
+    "message": "Claude's answer was not in the expected format. Try again."
+  },
+  "short_CLAUDE_BAD_REQUEST": {
+    "message": "Claude cannot translate this"
+  },
+  "error_CLAUDE_BAD_REQUEST": {
+    "message": "The Claude connection did not accept this text."
+  },
+  "short_CLAUDE_INTERNAL": {
+    "message": "Claude ran into an error"
+  },
+  "error_CLAUDE_INTERNAL": {
+    "message": "The Claude CLI ran into an error. Try again."
+  },
+  "continuePage": {
+    "message": "Continue translating"
+  },
+  "short_PAUSED": {
+    "message": "Translation paused"
+  },
+  "error_PAUSED": {
+    "message": "A lot of text has been translated on this page, so translation is paused to limit costs."
+  },
+  "short_STORAGE_UNSAFE": {
+    "message": "The key cannot be kept private"
+  },
+  "error_STORAGE_UNSAFE": {
+    "message": "Chrome could not restrict access to the extension's storage, so your Google key will not be saved or used. Restart Chrome and try again."
+  },
+  "claudeStep1": {
+    "message": "Install Claude Code and log in to it. You also need Node 22 or later, on macOS or Linux."
+  },
+  "linkClaude": {
+    "message": "Get Claude Code"
+  },
+  "claudeStep2": {
+    "message": "Open Terminal, paste this command and press Enter. Any folder will do."
+  },
+  "claudeStep3": {
+    "message": "Come back here and click “Check connection”."
+  },
+  "engineOutdated": {
+    "message": "Needs an update"
+  },
+  "short_HOST_OUTDATED": {
+    "message": "Update the Claude connection"
+  },
+  "error_HOST_OUTDATED": {
+    "message": "The Claude connection is an older version. Run the command under Claude in Settings again to update it."
+  },
+  "updatesTitle": {
+    "message": "Updates"
+  },
+  "checkUpdatesLabel": {
+    "message": "Check for updates once a day"
+  },
+  "versionNow": {
+    "message": "You have version $1"
+  },
+  "updateCheckNow": {
+    "message": "Check now"
+  },
+  "updateChecking": {
+    "message": "Checking…"
+  },
+  "updateNone": {
+    "message": "You have the latest version."
+  },
+  "updateAvailable": {
+    "message": "Version $1 is available"
+  },
+  "updateNews": {
+    "message": "What's new"
+  },
+  "updateDismiss": {
+    "message": "Dismiss"
+  },
+  "updateHow": {
+    "message": "How to update"
+  },
+  "updateDownload": {
+    "message": "Download the ZIP file"
+  },
+  "updateReplace": {
+    "message": "Replace everything in the extension's folder with the files from the ZIP. Keep the folder in the same place."
+  },
+  "updateReload": {
+    "message": "Open chrome://extensions and click the reload button on Tidy Translate."
+  },
+  "updateClaude": {
+    "message": "To update the Claude connection, run this in Terminal:"
+  },
+  "updateKeeps": {
+    "message": "Your settings and your key are kept."
+  },
+  "short_UPDATE_OFFLINE": {
+    "message": "Could not reach GitHub"
+  },
+  "error_UPDATE_OFFLINE": {
+    "message": "Could not reach GitHub. Check your network and try again."
+  },
+  "short_UPDATE_RATE_LIMITED": {
+    "message": "GitHub is busy"
+  },
+  "error_UPDATE_RATE_LIMITED": {
+    "message": "GitHub accepts no more requests from your network right now. Try again in an hour."
+  },
+  "short_UPDATE_FAILED": {
+    "message": "Could not check for updates"
+  },
+  "error_UPDATE_FAILED": {
+    "message": "Could not check for updates. Try again later."
+  }
+}

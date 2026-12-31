@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title></title>
+  <link rel="icon" href="../icons/32.png">
+  <link rel="stylesheet" href="../shared/ui.css">
+  <link rel="stylesheet" href="options.css">
+  <script type="module" src="options.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="../icons/128.png" width="36" height="36" alt="">
+      <div>
+        <h1 data-i18n="appName"></h1>
+        <p data-i18n="appDescription"></p>
+      </div>
+    </header>
+
+    <aside id="update" class="update" hidden></aside>
+
+    <div class="columns top">
+      <section id="key">
+        <h2 data-i18n="keyTitle"></h2>
+        <p data-i18n="keyIntro"></p>
+        <form id="key-form" autocomplete="off">
+          <label for="key-input" data-i18n="keyLabel"></label>
+          <div class="row">
+            <div class="field">
+              <input id="key-input" type="password" autocomplete="off" spellcheck="false" autocapitalize="off">
+              <button id="key-toggle" type="button" aria-controls="key-input"></button>
+            </div>
+            <button id="key-save" class="primary" type="submit" data-i18n="keySave" disabled></button>
+          </div>
+        </form>
+        <p id="key-current" class="current" hidden></p>
+        <div class="row">
+          <button id="key-test" type="button" data-i18n="keyTest"></button>
+          <button id="key-delete" class="danger" type="button" data-i18n="keyDelete"></button>
+        </div>
+        <p id="key-result" class="result" role="status"></p>
+        <p class="links">
+          <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer" data-i18n="linkConsole"></a>
+          <a href="https://console.cloud.google.com/apis/api/translate.googleapis.com/quotas" target="_blank" rel="noreferrer" data-i18n="linkQuota"></a>
+          <a href="https://console.cloud.google.com/billing" target="_blank" rel="noreferrer" data-i18n="linkBilling"></a>
+        </p>
+      </section>
+
+      <section id="limit">
+        <h2 data-i18n="limitTitle"></h2>
+        <p data-i18n="limitIntro"></p>
+        <div class="line"><span data-i18n="usageTitle"></span><span id="usage" class="numbers"></span></div>
+        <div id="meter" class="meter"><div></div></div>
+        <label class="setting"><span data-i18n="limitLabel"></span><input id="monthlyLimit" class="numbers" type="number" min="0" step="10000" inputmode="numeric"></label>
+        <p id="limit-note" class="result" role="status"></p>
+      </section>
+    </div>
+
+    <div class="columns">
+      <div class="column">
+        <section id="languages">
+          <h2 data-i18n="languagesTitle"></h2>
+          <p data-i18n="languagesIntro"></p>
+          <label class="setting"><span data-i18n="primaryLabel"></span><select id="primary"></select></label>
+          <label class="setting"><span data-i18n="secondaryLabel"></span><select id="secondary"></select></label>
+        </section>
+
+        <section id="appearance">
+          <h2 data-i18n="appearanceTitle"></h2>
+          <label class="setting"><span><span data-i18n="showIconLabel"></span><small data-i18n="showIconHint"></small></span><input id="showIcon" class="switch" type="checkbox" role="switch"></label>
+          <label class="setting"><span data-i18n="themeLabel"></span>
+            <select id="theme"><option value="auto" data-i18n="theme_auto"></option><option value="light" data-i18n="theme_light"></option><option value="dark" data-i18n="theme_dark"></option></select></label>
+        </section>
+
+        <section id="shortcuts-section">
+          <h2 data-i18n="shortcutsTitle"></h2>
+          <dl id="shortcuts"></dl>
+          <div class="row"><button id="shortcuts-change" type="button" data-i18n="shortcutsChange"></button></div>
+        </section>
+      </div>
+      <div class="column">
+        <section id="claude">
+          <h2 data-i18n="claudeTitle"></h2>
+          <p data-i18n="claudeIntro"></p>
+          <ol>
+            <li><span data-i18n="claudeStep1"></span> <a href="https://code.claude.com" target="_blank" rel="noreferrer" data-i18n="linkClaude"></a></li>
+            <li><span data-i18n="claudeStep2"></span>
+              <div class="command"><code id="command"></code><button id="command-copy" type="button" data-i18n="copy"></button></div></li>
+            <li data-i18n="claudeStep3"></li>
+          </ol>
+          <div class="row"><button id="host-check" type="button" data-i18n="claudeCheck"></button><p id="host-result" class="result" role="status"></p></div>
+        </section>
+
+        <section id="updates">
+          <h2 data-i18n="updatesTitle"></h2>
+          <label class="setting"><span><span data-i18n="checkUpdatesLabel"></span><small id="version"></small></span><input id="checkUpdates" class="switch" type="checkbox" role="switch"></label>
+          <div class="row"><button id="update-check" type="button" data-i18n="updateCheckNow"></button><p id="update-result" class="result" role="status"></p></div>
+        </section>
+
+        <section id="privacy">
+          <h2 data-i18n="privacyTitle"></h2>
+          <p data-i18n="privacyText"></p>
+        </section>
+      </div>
+    </div>
+  </main>
+  <div id="toast" role="status" data-i18n="saved"></div>
+</body>
+</html>

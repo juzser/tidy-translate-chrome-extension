@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title></title>
+  <link rel="stylesheet" href="../shared/ui.css">
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <header>
+    <img src="../icons/48.png" width="22" height="22" alt="">
+    <h1 data-i18n="appName"></h1>
+    <button id="settings" class="square" type="button" data-i18n-label="settings">
+      <svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 5h6.5M12.5 5H14M2 11h1.5M7.5 11H14"/><circle cx="10.5" cy="5" r="2"/><circle cx="5.5" cy="11" r="2"/></svg>
+    </button>
+  </header>
+
+  <section id="update" class="update" hidden></section>
+
+  <section id="no-key" class="setup" hidden>
+    <strong data-i18n="keyMissingTitle"></strong>
+    <p data-i18n="keyMissingText"></p>
+    <button id="add-key" class="primary" type="button" data-i18n="addKey"></button>
+  </section>
+
+  <section id="page">
+    <div id="targets" class="segmented" role="radiogroup" data-i18n-label="targetLabel"></div>
+    <button id="continue" class="primary wide" type="button" data-i18n="continuePage" hidden></button>
+    <button id="main" class="primary wide" type="button"></button>
+    <button id="redo" class="wide" type="button"></button>
+    <p id="status" role="status"></p>
+  </section>
+
+  <section class="usage">
+    <div class="line"><span data-i18n="usageTitle"></span><span id="usage" class="numbers"></span></div>
+    <div id="meter" class="meter"><div></div></div>
+  </section>
+
+  <section class="engines">
+    <div class="line"><span>Google</span><span id="google" class="state"></span></div>
+    <div class="line"><span>Claude</span><button id="claude" class="state" type="button"></button></div>
+    <label class="line"><span data-i18n="showIconLabel"></span><input id="show-icon" class="switch" type="checkbox" role="switch"></label>
+  </section>
+</body>
+</html>
