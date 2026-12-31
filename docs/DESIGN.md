@@ -184,5 +184,5 @@ one of the two configured, and say clearly what is missing.
 - **Native host.** The installer copies the host next to its wrapper, so the download or the npx cache
   can be deleted. A `claude` found inside a `node_modules` folder is never used. The accepted extension IDs are in `host/paths.mjs`. The extension compares the
   version in `pong` with its own.
-- **Update check.** `worker/update.js` asks the GitHub API for the latest release once a day, only when
+- **Update check.** `worker/update.js` asks the GitHub API for the latest release every five days, only when
   the extension was loaded from a folder and the option is on. Only a tag like `v1.2.3` is used.

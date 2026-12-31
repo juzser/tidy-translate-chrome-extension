@@ -7,6 +7,8 @@ import { FakeStorage } from './ext-fakes.mjs';
 const REPO = 'https://github.com/juzser/tidy-translate-chrome-extension';
 const release = (tag_name, extra) => async () => Response.json({ tag_name, draft: false, prerelease: false, html_url: 'https://evil.example', ...extra });
 
+const DAY_MS = 24 * 3600 * 1000;
+
 function setup({ answer = release('v0.3.0'), isManual = true, version = '0.2.0' } = {}) {
   const storage = new FakeStorage();
   const settings = new Settings(storage);
@@ -30,7 +32,7 @@ test('versions are compared as numbers, and only plain tags count', () => {
 
 test('a newer release gives a notice whose links are our own; the request identifies nobody', async () => {
   const { updates, requests } = setup();
-  await updates.daily();
+  await updates.scheduled();
   assert.deepEqual(await updates.notice(), { version: '0.3.0', url: `${REPO}/releases/tag/v0.3.0`, zip: `${REPO}/releases/download/v0.3.0/tidy-translate-0.3.0.zip` });
   const [[url, options]] = requests;
   assert.equal(url, 'https://api.github.com/repos/juzser/tidy-translate-chrome-extension/releases/latest');
@@ -40,24 +42,27 @@ test('a newer release gives a notice whose links are our own; the request identi
 test('the same or an older version, a draft, a prerelease and a malformed tag give no notice', async () => {
   for (const answer of [release('v0.2.0'), release('v0.1.9'), release('v0.3.0', { draft: true }), release('v0.3.0', { prerelease: true }), release('latest'), release('v9.9.9<script>'), async () => Response.json(null), async () => new Response('<html>')]) {
     const { updates } = setup({ answer });
-    await updates.daily();
+    await updates.scheduled();
     assert.equal(await updates.notice(), null);
   }
 });
 
-test('once a day, also after the worker was restarted and after a failure', async () => {
+test('every five days, also after the worker was restarted and after a failure', async () => {
   const world = setup({ answer: async () => { throw new TypeError('offline'); } });
-  await world.updates.daily();
-  await world.create().daily();
+  await world.updates.scheduled();
+  await world.create().scheduled();
   assert.equal(world.requests.length, 1);
-  world.clock.now += 24 * 3600 * 1000;
+  world.clock.now += 5 * DAY_MS - 1;
+  await world.create().scheduled();
+  assert.equal(world.requests.length, 1, 'not before five days have passed');
+  world.clock.now += 1;
   world.answer = release('v0.3.0');
-  await world.create().daily();
+  await world.create().scheduled();
   assert.equal(world.requests.length, 2);
   assert.equal((await world.create().notice()).version, '0.3.0');
-  world.clock.now += 24 * 3600 * 1000;
+  world.clock.now += 5 * DAY_MS;
   world.answer = async () => new Response('', { status: 403 });
-  await world.create().daily();
+  await world.create().scheduled();
   assert.equal((await world.create().notice()).version, '0.3.0', 'a failure keeps what is known');
 });
 
@@ -77,28 +82,28 @@ test('"Check now" explains failures', async () => {
 
 test('a dismissed version stays away until "Check now" or a newer one', async () => {
   const world = setup();
-  await world.updates.daily();
+  await world.updates.scheduled();
   await world.updates.dismiss('0.3.0');
   assert.equal(await world.create().notice(), null);
-  world.clock.now += 25 * 3600 * 1000;
-  await world.updates.daily();
+  world.clock.now += 5 * DAY_MS;
+  await world.updates.scheduled();
   assert.equal(await world.updates.notice(), null);
   assert.equal((await world.updates.check({ again: true })).version, '0.3.0');
   await world.updates.dismiss('0.3.0');
-  world.clock.now += 25 * 3600 * 1000;
+  world.clock.now += 5 * DAY_MS;
   world.answer = release('v0.4.0');
-  await world.updates.daily();
+  await world.updates.scheduled();
   assert.equal((await world.updates.notice()).version, '0.4.0');
 });
 
 test('with the option off only "Check now" asks; a store installation never does', async () => {
   const world = setup();
   await world.settings.update({ checkUpdates: false });
-  await world.updates.daily();
+  await world.updates.scheduled();
   assert.equal(world.requests.length, 0);
   assert.equal((await world.updates.check()).version, '0.3.0');
   const store = setup({ isManual: false });
-  await store.updates.daily();
+  await store.updates.scheduled();
   assert.equal(await store.updates.check(), null);
   assert.equal(await store.updates.notice(), null);
   assert.equal(store.requests.length, 0);

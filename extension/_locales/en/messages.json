@@ -279,7 +279,7 @@
     "message": "Privacy"
   },
   "privacyText": {
-    "message": "Nothing is sent until you ask for a translation. The text you translate goes to Google. If you choose Claude, it goes to Anthropic, along with the text around a selection or the title of the page. Translations are not stored. If the update check is on, the extension asks GitHub once a day for the latest version number, without any information about you or the pages you visit."
+    "message": "Nothing is sent until you ask for a translation. The text you translate goes to Google. If you choose Claude, it goes to Anthropic, along with the text around a selection or the title of the page. Translations are not stored. If the update check is on, the extension asks GitHub every 5 days for the latest version number, without any information about you or the pages you visit."
   },
   "saved": {
     "message": "Saved"
@@ -498,7 +498,7 @@
     "message": "Updates"
   },
   "checkUpdatesLabel": {
-    "message": "Check for updates once a day"
+    "message": "Check for updates every 5 days"
   },
   "versionNow": {
     "message": "You have version $1"

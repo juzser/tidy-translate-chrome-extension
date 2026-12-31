@@ -4,7 +4,7 @@ import { TranslateError } from '../shared/errors.js';
 
 export const REPOSITORY = 'https://github.com/juzser/tidy-translate-chrome-extension';
 const LATEST = 'https://api.github.com/repos/juzser/tidy-translate-chrome-extension/releases/latest';
-const DAY_MS = 24 * 3600 * 1000;
+const INTERVAL_MS = 5 * 24 * 3600 * 1000;
 const TIMEOUT_MS = 15_000;
 
 /** `v1.2.3` -> `1.2.3`; anything else -> null. */
@@ -50,19 +50,19 @@ export class Updates {
     };
   }
 
-  /** At most one request a day, and none when the option is off. Never fails. */
-  async daily() {
+  /** At most one request every five days, and none when the option is off. Never fails. */
+  async scheduled() {
     if (!(await this.#settings.get()).checkUpdates || !(await this.#isManual())) return;
     const { checkedAt = 0 } = await this.#load();
     const age = this.#now() - checkedAt;
-    if (age >= 0 && age < DAY_MS) return;
+    if (age >= 0 && age < INTERVAL_MS) return;
     await this.check().catch(() => {});
   }
 
   /** Asks now. Rejects with an UPDATE_ error. A version that was dismissed is shown again. */
   async check({ again = false } = {}) {
     if (!(await this.#isManual())) return null;
-    await this.#storage.set({ update: { ...await this.#load(), checkedAt: this.#now() } }); // a failure also waits a day
+    await this.#storage.set({ update: { ...await this.#load(), checkedAt: this.#now() } }); // a failure also waits for the next turn
     const latest = await this.#ask();
     const { dismissed, ...rest } = await this.#load();
     await this.#storage.set({ update: { ...rest, ...(dismissed && !again ? { dismissed } : {}), latest } });

@@ -280,7 +280,7 @@ test('updates: badge dot, notice in options and popup, dismiss, and failures of 
   }
 });
 
-test('updates: the alarm respects the option and the day', async () => {
+test('updates: the alarm respects the option and the interval', async () => {
   const worker = await browser.worker();
   const alarm = () => worker.evaluate(() => chrome.alarms.onAlarm.dispatch({ name: 'update-check' }));
   const { mock } = browser;
@@ -297,7 +297,7 @@ test('updates: the alarm respects the option and the day', async () => {
   assert.equal(mock.releaseCalls.length, before, 'switched off');
   await browser.ask({ type: 'settings-save', patch: { checkUpdates: true } });
   await alarm();
-  await until(async () => (await browser.ask({ type: 'state' })).update?.version === '9.2.0', 'daily check');
+  await until(async () => (await browser.ask({ type: 'state' })).update?.version === '9.2.0', 'scheduled check');
   assert.equal(mock.releaseCalls.length, before + 1);
 });
 

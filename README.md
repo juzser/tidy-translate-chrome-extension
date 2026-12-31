@@ -63,7 +63,7 @@ Change them at `chrome://extensions/shortcuts`.
 - **Anthropic** receives text only when you choose Claude: the text, plus up to 1,000 characters around a selection or the page title.
 - **Your Google key** stays in the extension's storage on your computer, where web pages cannot read it. Chrome does not encrypt that storage.
 - **Translations are not stored.** They are gone when you close or reload the page.
-- **GitHub** is asked once a day whether a new version is out. The request carries nothing about you or your pages beyond what any web request shows, such as your IP address. You can turn it off in settings.
+- **GitHub** is asked every 5 days whether a new version is out. The request carries nothing about you or your pages beyond what any web request shows, such as your IP address. You can turn it off in settings.
 
 ## FAQ
 

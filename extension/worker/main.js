@@ -134,7 +134,7 @@ async function showUpdateBadge() {
 }
 
 async function checkForUpdate() {
-  await updates.daily();
+  await updates.scheduled();
   await showUpdateBadge();
 }
 
@@ -142,6 +142,7 @@ chrome.alarms.onAlarm.addListener(({ name }) => {
   if (name === UPDATE_ALARM) checkForUpdate();
 });
 chrome.runtime.onStartup.addListener(checkForUpdate);
+// Looks once a day whether the five days are over; only then a request is made.
 chrome.alarms.get(UPDATE_ALARM).then((alarm) => alarm ?? chrome.alarms.create(UPDATE_ALARM, { periodInMinutes: 24 * 60 }));
 showUpdateBadge();
 

@@ -85,7 +85,7 @@ Run the command again if you change the Node version or move the Claude CLI, or 
 
 ## Update
 
-The extension checks GitHub once a day and shows a notice in its popup when a new version is out. You can turn this off in settings. An extension installed from a ZIP cannot replace itself, so:
+The extension checks GitHub every 5 days and shows a notice in its popup when a new version is out. You can turn this off in settings. An extension installed from a ZIP cannot replace itself, so:
 
 1. Download the new ZIP and replace the contents of the same folder.
 2. Click the extension's reload button at `chrome://extensions`.
