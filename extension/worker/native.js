@@ -3,10 +3,15 @@ import { TranslateError } from '../shared/errors.js';
 export const HOST_NAME = 'com.chrome_translate_ext.host';
 
 const IDLE_MS = 5 * 60_000;
-const HOST_CODES = ['BAD_REQUEST', 'CLAUDE_NOT_FOUND', 'NOT_LOGGED_IN', 'RATE_LIMITED', 'TIMEOUT', 'BAD_OUTPUT', 'INTERNAL'];
+/** The host's codes for what went wrong with a CLI, as the ones that have a message. */
+const HOST_CODES = {
+  BAD_REQUEST: 'AI_BAD_REQUEST', TIMEOUT: 'AI_TIMEOUT', BAD_OUTPUT: 'AI_BAD_OUTPUT', RATE_LIMITED: 'CLI_LIMIT', UNKNOWN_PROVIDER: 'HOST_OUTDATED',
+  CLAUDE_NOT_FOUND: 'CLAUDE_NOT_FOUND', NOT_LOGGED_IN: 'CLAUDE_NOT_LOGGED_IN',
+  CODEX_NOT_FOUND: 'CODEX_NOT_FOUND', CODEX_NOT_LOGGED_IN: 'CODEX_NOT_LOGGED_IN', CODEX_UNSAFE: 'CODEX_UNSAFE', CODEX_STOPPED: 'CODEX_STOPPED',
+};
 
 /** Whether the user has to install something before a request can work. */
-export const needsSetup = (hostState) => ['HOST_MISSING', 'HOST_FORBIDDEN', 'CLAUDE_NOT_FOUND'].includes(hostState);
+export const needsSetup = (hostState) => ['HOST_MISSING', 'HOST_FORBIDDEN', 'CLAUDE_NOT_FOUND', 'CODEX_NOT_FOUND'].includes(hostState);
 
 /** Requests to the native host over one shared port, opened when needed and closed when idle. */
 export class NativeClient {
@@ -90,7 +95,7 @@ export class NativeClient {
     const request = this.#pending.get(message?.id);
     if (!request) return;
     if (message.type === 'delta') request.onDelta(String(message.text));
-    else if (message.type === 'error') request.reject(new TranslateError(HOST_CODES.includes(message.code) ? `CLAUDE_${message.code.replace('CLAUDE_', '')}` : 'CLAUDE_INTERNAL'));
+    else if (message.type === 'error') request.reject(new TranslateError(Object.hasOwn(HOST_CODES, message.code) ? HOST_CODES[message.code] : 'CLI_FAILED'));
     else request.resolve(message);
   }
 

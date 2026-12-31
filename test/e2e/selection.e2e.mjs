@@ -95,6 +95,7 @@ test('shortcut: takes no focus, Tab enters the bubble, Escape gives the focus ba
   await page.keyboard.press('Enter');
   await until(async () => (await page.view.bubble()).panel, 'popover by keyboard');
   assert.equal((await page.view.bubble()).focus, 'Source language');
+  assert.equal((await page.view.bubble()).list, null, 'the list waits until it is wanted');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   assert.equal(await page.view.bubble(), null);
@@ -203,6 +204,19 @@ test('above a modal dialog of the page; Escape does not close that dialog', asyn
   await page.keyboard.press('Escape');
   assert.equal(await page.view.bubble(), null);
   assert.equal(await page.evaluate(() => window.closed), false);
+  await page.close();
+});
+
+test('an icon that was about to appear does not cover a bubble that opened first', async () => {
+  const page = await browser.open('/article');
+  await page.view.run(`async () => {
+    getSelection().selectAllChildren(document.querySelector('#sentence'));
+    const anchor = CTE.anchorOfRange(getSelection().getRangeAt(0));
+    CTE.selection.translate();
+    await CTE.bubble.showIcon(anchor, undefined, () => {});
+  }`);
+  await shown(page);
+  assert.equal(await page.view.hasIcon(), false);
   await page.close();
 });
 

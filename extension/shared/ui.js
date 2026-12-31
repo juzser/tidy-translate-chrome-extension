@@ -32,8 +32,8 @@ export function setTheme(value) {
 systemDark.addEventListener('change', applyTheme);
 applyTheme();
 
-const languageNames = new Intl.DisplayNames(['en'], { type: 'language' });
-export const nameOf = (code) => languageNames.of(code);
+const languageNames = new Intl.DisplayNames(['en'], { type: 'language', languageDisplay: 'standard' });
+export const nameOf = (code) => languageNames.of({ 'zh-CN': 'zh-Hans', 'zh-TW': 'zh-Hant' }[code] ?? code);
 
 const numbers = new Intl.NumberFormat('en');
 export const formatNumber = (value) => numbers.format(value);

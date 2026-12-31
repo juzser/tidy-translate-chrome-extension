@@ -9,13 +9,12 @@
   const PATHS = {
     translate: 'M3 5.5h10L10.5 3M13 10.5H3L5.5 13',
     spinner: 'M8 2a6 6 0 1 0 6 6',
-    claude: 'M8 1.8v12.4M1.8 8h12.4M3.6 3.6l8.8 8.8M12.4 3.6l-8.8 8.8',
+    ai: 'M2.5 12.2L5.9 3.8l3.4 8.4M3.7 9.4h4.4M12.8 3.8v8.4', // the letters: no company's sign
     dots: 'M8 3v.01M8 8v.01M8 13v.01',
     copy: 'M6 6V3.5a1 1 0 0 1 1-1h5.5a1 1 0 0 1 1 1V9a1 1 0 0 1-1 1H10M3.5 6H9a1 1 0 0 1 1 1v5.5a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z',
     check: 'M3 8.5L6.5 12 13 4.5',
     swap: 'M5 3L2.5 5.5 5 8M2.5 5.5h9M11 8l2.5 2.5L11 13M13.5 10.5h-9',
     settings: 'M2 5h6.5M12.5 5H14M2 11h1.5M7.5 11H14M10.5 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM5.5 9a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
-    down: 'M3 6l5 5 5-5',
     warn: 'M8 5v3.5M8 11v.01M8 2a6 6 0 1 1 0 12A6 6 0 0 1 8 2z',
   };
 
@@ -52,8 +51,8 @@
     element.setAttribute('aria-label', label);
   }
 
-  /** The engine that improves on Google's text. Which one it is should matter only here and in the messages (docs/PROVIDERS.md). */
-  const AI = 'claude';
+  /** The engine that improves on Google's text. Which provider that is only matters for its name in the messages. */
+  const AI = 'ai';
 
   let root; // the element in the shadow root that holds everything
   let config;
@@ -63,6 +62,10 @@
     config = await CTE.config();
     t = (name, ...values) => CTE.format(config.messages, name, ...values);
   }
+
+  /** Everything that can name the provider. */
+  const explain = (code) => t(`error_${code}`, config.ai.name);
+  const explainShort = (code) => t(`short_${code}`, config.ai.name);
 
   /** Everything outside a modal dialog is inert, so for a selection in one the host goes into it. */
   function mount(parent = document.documentElement) {
@@ -94,17 +97,8 @@
 
   /** Pressing something here must not take the selection or the focus from the page. */
   const keepFocus = (event) => {
-    if (!event.target.closest('select, .text, .original, .senses')) event.preventDefault();
+    if (!event.target.closest('input, .text, .original, .senses')) event.preventDefault();
   };
-
-  function languageName(code) {
-    try {
-      const name = new Intl.DisplayNames(['en'], { type: 'language' }).of(code);
-      return name[0].toUpperCase() + name.slice(1);
-    } catch {
-      return code;
-    }
-  }
 
   // ---- The button next to the selection ----
 
@@ -114,6 +108,7 @@
 
   async function showIcon(anchor, parent, onPress) {
     await prepare();
+    if (bubble) return; // the shortcut was faster
     hideIcon();
     mount(parent);
     button = el('button', {
@@ -145,7 +140,7 @@
 
   // ---- The bubble ----
 
-  /** Claude answers a single word with its translation, then a few "(noun) meaning" lines. */
+  /** The AI answers a single word with its translation, then a few "(noun) meaning" lines. */
   function splitSenses(original, text) {
     const [first, ...rest] = text.split('\n');
     const senses = rest.join('\n').trim();
@@ -369,7 +364,7 @@
       if (!this.isWorking || this.content.querySelector('.text')) return;
       const { end } = this.runs[this.engine];
       const text = end ? t('waitingSeconds', Math.max(1, Math.ceil((end - Date.now()) / 1000)))
-        : t(this.engine === AI && !this.runs.google ? 'claudeWorking' : 'translating');
+        : t(this.engine === AI && !this.runs.google ? 'aiWorking' : 'translating', config.ai.name);
       const current = this.content.querySelector('.quiet');
       if (current?.textContent === text) return;
       if (current) current.textContent = text;
@@ -393,9 +388,10 @@
       let action = press(t('retry'), () => this.translate({ isAsked: true }));
       if (code === 'NO_KEY') action = settings('key', t('addKey'));
       else if (['BAD_KEY', 'KEY_RESTRICTED', 'API_DISABLED', 'BILLING', 'FORBIDDEN', 'LIMIT_REACHED'].includes(code)) action = settings('key', t('openSettings'));
-      else if (['HOST_MISSING', 'HOST_FORBIDDEN', 'CLAUDE_NOT_FOUND'].includes(code)) action = settings('claude', t('setUp'));
+      else if (['HOST_MISSING', 'HOST_FORBIDDEN', 'HOST_OUTDATED', 'CLAUDE_NOT_FOUND', 'CODEX_NOT_FOUND', 'CODEX_NOT_LOGGED_IN', 'CODEX_UNSAFE', 'AI_NO_KEY'].includes(code)) action = settings('ai', t('setUp'));
+      else if (['AI_BAD_KEY', 'AI_NO_CREDIT', 'AI_FORBIDDEN', 'AI_BROWSER_BLOCKED', 'AI_NO_MODEL', 'AI_LIMIT_REACHED'].includes(code)) action = settings('ai', t('openSettings'));
       else if (['TOO_LONG', 'RELOAD_PAGE'].includes(code)) action = null;
-      this.content.replaceChildren(el('div', { className: 'problem', role: 'alert', title: t(`error_${code}`) }, el('span', { text: t(`short_${code}`) }), ...(action ? [action] : [])));
+      this.content.replaceChildren(el('div', { className: 'problem', role: 'alert', title: explain(code) }, el('span', { text: explainShort(code) }), ...(action ? [action] : [])));
       this.render();
     }
 
@@ -410,14 +406,15 @@
       const byAi = this.engine === AI;
       this.box.setAttribute('aria-busy', String(isWorking));
       this.showStatus();
-      const look = isWorking ? (byAi ? icon('claude', { className: 'pulse' }) : icon('spinner', { className: 'spin' }))
-        : error ? icon('warn') : icon(byAi ? 'claude' : 'translate');
+      const look = isWorking ? (byAi ? icon('ai', { size: 13 }) : icon('spinner', { className: 'spin' }))
+        : error ? icon('warn') : icon(byAi ? 'ai' : 'translate');
       this.slot.replaceChildren(look);
-      this.slot.classList.toggle('claude', byAi && !error);
+      this.slot.classList.toggle('ai', byAi && !error);
+      this.slot.classList.toggle('ai-busy', byAi && isWorking);
       this.slot.classList.toggle('failed', Boolean(error) && !isWorking);
       this.slot.classList.toggle('ai-failed', Boolean(aiError) && !isWorking);
       this.slot.disabled = byAi && !error;
-      setLabel(this.slot, aiError ? t('aiFailed', t(`short_${aiError.code}`)) : !byAi || error ? t('withClaude') : t(isWorking ? 'claudeWorking' : 'fromClaude'));
+      setLabel(this.slot, aiError ? t('aiFailed', config.ai.name, explainShort(aiError.code)) : t(!byAi || error ? 'withAi' : isWorking ? 'aiWorking' : 'fromAi', config.ai.name));
       if (this.panel) this.fillPanel();
       this.move();
     }
@@ -433,13 +430,71 @@
       const { x, y } = this.anchor.sample();
       this.panelBase = { x, y, viewport: CTE.viewport() };
       this.panelFloat = CTE.float(this.panel, this.anchor);
+      this.buildPanel();
       this.fillPanel();
       this.resize.observe(this.panel);
-      if (this.more.matches(':focus-visible')) this.panel.querySelector('select').focus();
+      if (this.more.matches(':focus-visible')) this.pickers.source.button.focus();
+    }
+
+    /** The parts that stay while the popover is open, so that a list in use is not replaced. */
+    buildPanel() {
+      const pick = (which, label) => new CTE.LanguagePicker({
+        t, label, name: which, scope: root.getRootNode(),
+        onChoose: (code) => this.chooseLanguage(which, code),
+        onOpen: (picker) => {
+          this.keepSelection();
+          this.list = picker;
+          this.listFloat = CTE.float(picker.list, this.anchor);
+        },
+        onClose: () => {
+          this.list = null;
+          this.listFloat.remove();
+          this.restoreSelection?.();
+        },
+        place: (list, button) => this.placeList(list, button),
+      });
+      this.pickers = { source: pick('source', t('sourceLabel')), target: pick('target', t('targetLabel')) };
+      this.about = el('div'); // problems and the meanings of a word
+      this.original = el('div', { className: 'original', dir: 'auto', text: this.request.text });
+      this.menu = el('div', { className: 'menu' });
+      this.panel.append(
+        this.about,
+        el('section', {}, el('h2', { text: t('original') }), this.original),
+        el('section', { className: 'languages' }, this.pickers.source.element, el('span', { className: 'arrow', text: '→', 'aria-hidden': 'true' }), this.pickers.target.element),
+        this.menu,
+      );
+    }
+
+    /** Next to its button, wherever that is now; from there it moves with the text like everything else. */
+    placeList(list, button) {
+      list.style.maxHeight = '';
+      const { left, top, bottom } = button.getBoundingClientRect();
+      const { x, y } = this.anchor.sample();
+      const place = CTE.place({ left, top, bottom }, { width: list.offsetWidth, height: list.offsetHeight }, CTE.viewport(), { gap: 4 });
+      list.style.maxHeight = `${place.maxHeight}px`;
+      this.listFloat.put(place.left, place.top, { x, y });
+    }
+
+    /** A text field that gets the focus takes the page's selection away, so it is put back when the list closes. */
+    keepSelection() {
+      if (document.activeElement !== CTE.uiHost) this.returnFocus = document.activeElement;
+      const { anchorNode, anchorOffset, focusNode, focusOffset, isCollapsed } = document.getSelection();
+      this.restoreSelection = isCollapsed || !anchorNode ? null : () => {
+        if (!anchorNode.isConnected || !focusNode.isConnected) return;
+        try {
+          document.getSelection().setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+        } catch { /* the page changed this text meanwhile */ }
+      };
+    }
+
+    chooseLanguage(which, code) {
+      this.changeLanguage(which, code);
+      if (code) CTE.ask({ type: 'language-chosen', code }).then((recent) => { config.recent = recent; }, () => {});
     }
 
     closePanel() {
       if (!this.panel) return false;
+      this.list?.close({ focus: false });
       const hadFocus = this.panel.matches(':focus-within');
       this.resize.unobserve(this.panel);
       this.panelFloat.remove();
@@ -459,10 +514,11 @@
       const { left, top, maxHeight } = CTE.place({ left: box.left + this.place.width - width, top: box.top, bottom: box.top + this.place.height }, { width, height }, viewport, { gap: 6 });
       this.panel.style.maxHeight = `${maxHeight}px`;
       this.panelFloat.put(left, top, { x, y });
+      this.list?.move();
     }
 
     fillPanel() {
-      const { primary, secondary, languages } = config;
+      const { primary, secondary, languages, recent } = config;
       const { source, target, text } = this.request;
       const { shown, error, aiError, isWorking } = this;
       const focused = this.panel.querySelector(':focus')?.dataset.name;
@@ -470,38 +526,29 @@
       const problems = error && !isWorking ? new Set([error, ...(this.isAutomatic ? Object.values(this.errors) : [])]) : aiError ? [aiError] : [];
       const detected = source ?? shown?.detected ?? null;
       const current = target ?? shown?.target ?? (detected === primary ? secondary : primary);
-      const byName = languages.map((code) => ({ value: code, text: languageName(code) })).sort((a, b) => a.text.localeCompare(b.text));
-      const pick = (which, label, options, value) => {
-        const select = el('select', { label, onchange: () => this.changeLanguage(which, select.value) }, ...options.map((option) => el('option', option)));
-        select.dataset.name = which;
-        select.value = value;
-        return el('span', { className: 'language' }, select, icon('down', { size: 10 }));
-      };
       const press = (name, symbol, label, onclick, disabled = false) => {
         const item = el('button', { onclick, disabled }, icon(symbol, { size: 15 }), label);
         item.dataset.name = name;
         return item;
       };
-      const automatic = { value: '', text: detected && !source ? languageName(detected) : t('autoDetect') };
-      const first = [primary, secondary];
-      const other = first.find((code) => code !== current && code !== detected);
+      const usual = [primary, secondary, ...recent];
+      const other = [primary, secondary].find((code) => code !== current && code !== detected);
       const { senses } = result ? splitSenses(text, result.text) : { senses: '' };
 
-      this.panel.replaceChildren(
-        ...[...problems].map(({ code }) => el('section', { className: 'explain', text: t(`error_${code}`) })),
+      this.about.replaceChildren(
+        ...[...problems].map(({ code }) => el('section', { className: 'explain', text: explain(code) })),
         ...(senses ? [el('section', {}, el('div', { className: 'senses', dir: 'auto', lang: result.target, text: senses }))] : []),
-        el('section', {}, el('h2', { text: t('original') }), el('div', { className: 'original', dir: 'auto', lang: detected ?? '', text })),
-        el('section', { className: 'languages' },
-          pick('source', t('sourceLabel'), [automatic, ...byName], source ?? ''),
-          el('span', { className: 'arrow', text: '→', 'aria-hidden': 'true' }),
-          pick('target', t('targetLabel'), [...byName].sort((a, b) => first.includes(b.value) - first.includes(a.value)), current)),
-        el('div', { className: 'menu' },
-          ...(other ? [press('swap', 'swap', t('useTarget', languageName(other)), () => this.changeLanguage('target', other))] : []),
-          press('copy', 'copy', t('copy'), () => this.copy(), !result),
-          this.engine === AI ? press('engine', 'translate', t('withGoogle'), () => this.useGoogle()) : press('engine', 'claude', t(aiError ? 'aiRetry' : 'withClaude'), () => this.useAi()),
-          press('settings', 'settings', t('openSettings'), () => CTE.ask({ type: 'open-options' }).catch(() => {}))),
       );
-      if (focused) (this.panel.querySelector(`[data-name="${focused}"]:not(:disabled)`) ?? this.panel.querySelector('select')).focus();
+      this.original.lang = detected ?? '';
+      this.pickers.source.update({ value: source ?? '', text: source || !detected ? undefined : CTE.languageName(detected), languages, usual: ['', ...usual] });
+      this.pickers.target.update({ value: current, languages, usual });
+      this.menu.replaceChildren(
+        ...(other ? [press('swap', 'swap', t('useTarget', CTE.languageName(other)), () => this.changeLanguage('target', other))] : []),
+        press('copy', 'copy', t('copy'), () => this.copy(), !result),
+        this.engine === AI ? press('engine', 'translate', t('withGoogle'), () => this.useGoogle()) : press('engine', 'ai', t(aiError ? 'aiRetry' : 'withAi', config.ai.name), () => this.useAi()),
+        press('settings', 'settings', t('openSettings'), () => CTE.ask({ type: 'open-options' }).catch(() => {})),
+      );
+      if (focused && !this.panel.querySelector(':focus') && !this.list) (this.panel.querySelector(`[data-name="${focused}"]:not(:disabled)`) ?? this.pickers.source.button).focus();
       this.movePanel();
     }
 
@@ -517,6 +564,7 @@
     }
 
     destroy() {
+      this.list?.close({ focus: false });
       this.stop(...Object.keys(this.runs));
       this.resize.disconnect();
       const hadFocus = this.box.matches(':focus-within') || this.panel?.matches(':focus-within');
@@ -565,8 +613,15 @@
     return true;
   }
 
-  /** Escape: first the popover, then the bubble. */
-  const back = () => bubble?.closePanel() || close();
+  /** Escape: first an open list, then the popover, then the bubble. */
+  const back = () => bubble?.list?.close() || bubble?.closePanel() || close();
+
+  /** An event in the bubble, from keys.js. Returns whether a language picker used it. */
+  function onEvent(event) {
+    const focused = root.getRootNode().activeElement;
+    const picker = bubble?.list ?? (bubble?.panel && Object.values(bubble.pickers).find(({ button: one }) => one === focused));
+    return ['keydown', 'keyup', 'input'].includes(event.type) && Boolean(picker?.handle(event));
+  }
 
   /** After the shortcut, Tab leads into the bubble; it never takes the focus by itself. */
   function enter() {
@@ -583,5 +638,5 @@
     else placeButton();
   }, { signal: CTE.life.signal });
 
-  CTE.bubble = { open, close, back, enter, useAi: () => bubble?.useAi(), isOpen: () => bubble !== null, showIcon, hideIcon, hasIcon: () => button !== undefined };
+  CTE.bubble = { open, close, back, enter, onEvent, useAi: () => bubble?.useAi(), isOpen: () => bubble !== null, showIcon, hideIcon, hasIcon: () => button !== undefined };
 })();

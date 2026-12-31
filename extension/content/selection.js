@@ -28,7 +28,7 @@
   /** `{ text, parent, anchor(), context() }` or null. */
   function read() {
     const field = focusedElement();
-    if (isField(field)) {
+    if (document.activeElement !== CTE.uiHost && isField(field)) {
       const { value, selectionStart: start, selectionEnd: end } = field;
       if (start === end) return null;
       return {
@@ -135,7 +135,7 @@
     offerSoon(isPressed ? 1000 : 300); // while the button is down the selection still grows
   }, { signal: CTE.life.signal });
 
-  listen('keydown', (event) => {
+  function onKeydown(event) {
     lastAction = performance.now();
     const handled = event.key === 'Escape' ? CTE.bubble.back() : event.key === 'Tab' && !event.shiftKey && CTE.bubble.enter();
     if (event.key === 'Escape') CTE.bubble.hideIcon();
@@ -143,7 +143,12 @@
     // The same key would otherwise also close a dialog of the page.
     event.preventDefault();
     event.stopImmediatePropagation();
-  });
+  }
+  listen('keydown', onKeydown);
+  // keys.js keeps what happens in the bubble from the page, and from the listener above.
+  CTE.onOwnEvent = (event) => {
+    if (!CTE.bubble.onEvent(event) && event.type === 'keydown') onKeydown(event);
+  };
 
   CTE.selection = { translate };
 })();

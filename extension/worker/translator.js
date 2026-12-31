@@ -3,8 +3,8 @@ import { isLanguage, normalizeLanguage, targetFor } from '../shared/languages.js
 import { GOOGLE_LIMITS, googleTranslate } from './google.js';
 import { decodeSegment, encodeSegment, fitSpacing, splitLong } from './markers.js';
 
-/** From LIMITS in host/protocol.mjs, with some room left. */
-export const CLAUDE_LIMITS = { chars: 7500, segments: 200, parts: 500, textChars: 5000, contextChars: 1000 };
+/** From LIMITS in the protocol, with some room left. */
+export const AI_LIMITS = { chars: 7500, segments: 200, parts: 500, textChars: 5000, contextChars: 1000 };
 
 /** Marker tags add characters, so a single piece of text stays well below the request limit. */
 const PIECE_CHARS = 4000;
@@ -28,20 +28,20 @@ export function pack(items, size, maxSize, maxCount) {
   return groups;
 }
 
-/** Translates with either engine. Knows about the cost guard and the engines' limits. */
+/** Translates with Google (`google`) or the active AI provider (`ai`). Knows about Google's cost guard and the engines' limits. */
 export class Translator {
   #settings;
   #usage;
-  #native;
+  #ai;
   #limiter;
   #cooldown;
   #pacer;
   #google;
 
-  constructor({ settings, usage, native, limiter, cooldown, pacer, google = googleTranslate }) {
+  constructor({ settings, usage, ai, limiter, cooldown, pacer, google = googleTranslate }) {
     this.#settings = settings;
     this.#usage = usage;
-    this.#native = native;
+    this.#ai = ai;
     this.#limiter = limiter;
     this.#cooldown = cooldown;
     this.#pacer = pacer;
@@ -55,9 +55,9 @@ export class Translator {
     const { primary, secondary } = await this.#settings.get();
     const forced = target ?? (source && targetFor(source, { primary, secondary }));
     if (forced && forced === source) throw new TranslateError('SAME_LANGUAGE');
-    if (engine === 'claude') {
-      if (text.length > CLAUDE_LIMITS.textChars) throw new TranslateError('TOO_LONG');
-      const reply = await this.#native.request({ type: 'text', text, primary, secondary, source, target: forced, context }, { onDelta, signal });
+    if (engine === 'ai') {
+      if (text.length > AI_LIMITS.textChars) throw new TranslateError('TOO_LONG');
+      const reply = await this.#ai.request({ type: 'text', text, primary, secondary, source, target: forced, context }, { onDelta, signal });
       return { text: reply.text, detected: normalizeLanguage(reply.detected), target: reply.target, engine };
     }
     const translateTo = async (to, from) => {
@@ -81,9 +81,9 @@ export class Translator {
   async segments({ segments, target, source, engine, title }, { urgent = false, signal, budget } = {}) {
     const results = new Map();
     const failures = [];
-    const run = engine === 'claude' ? this.#claudeGroup : this.#googleGroup;
-    const limits = engine === 'claude'
-      ? [sizeOf, CLAUDE_LIMITS.chars, CLAUDE_LIMITS.segments]
+    const run = engine === 'ai' ? this.#aiGroup : this.#googleGroup;
+    const limits = engine === 'ai'
+      ? [sizeOf, AI_LIMITS.chars, AI_LIMITS.segments]
       : [(segment) => encodeSegment(segment).length, GOOGLE_LIMITS.chars, GOOGLE_LIMITS.strings];
     await Promise.all(pack(segments, ...limits).map(async (group) => {
       try {
@@ -195,12 +195,12 @@ export class Translator {
     }
   }
 
-  async #claudeGroup(segments, options) {
+  async #aiGroup(segments, options) {
     const { target, title, signal, budget } = options;
-    const fits = (segment) => sizeOf(segment) <= CLAUDE_LIMITS.chars && segment.parts.length <= CLAUDE_LIMITS.parts;
+    const fits = (segment) => sizeOf(segment) <= AI_LIMITS.chars && segment.parts.length <= AI_LIMITS.parts;
     const ask = async (list) => {
-      await budget?.spend('claude', list.reduce((sum, segment) => sum + sizeOf(segment), 0));
-      const reply = await this.#native.request({ type: 'batch', target, segments: list.map(({ parts }, id) => ({ id, parts })), context: { title: String(title ?? '').slice(0, 300) } }, { signal });
+      await budget?.spend('ai', list.reduce((sum, segment) => sum + sizeOf(segment), 0));
+      const reply = await this.#ai.request({ type: 'batch', target, segments: list.map(({ parts }, id) => ({ id, parts })), context: { title: String(title ?? '').slice(0, 300) } }, { signal });
       return new Map(reply.segments.map(({ id, parts }) => [id, parts]));
     };
     const answers = new Map();
@@ -216,7 +216,7 @@ export class Translator {
       const pieces = segment.parts.flatMap((part, index) => (segment.keep?.includes(index) || !HAS_LETTER.test(part)
         ? [] : splitLong(part, PIECE_CHARS).map((text) => ({ index, parts: [text] }))));
       const translated = new Array(pieces.length);
-      for (const group of pack(pieces.map((piece, at) => ({ ...piece, at })), sizeOf, CLAUDE_LIMITS.chars, CLAUDE_LIMITS.segments)) {
+      for (const group of pack(pieces.map((piece, at) => ({ ...piece, at })), sizeOf, AI_LIMITS.chars, AI_LIMITS.segments)) {
         const replies = await ask(group);
         group.forEach(({ at, parts }, index) => { translated[at] = replies.has(index) ? fitSpacing(parts, replies.get(index), target)[0] : null; });
       }
@@ -238,7 +238,7 @@ const MAX_BATCH_CHARS = 500_000;
 const ensure = (condition) => {
   if (!condition) throw new TranslateError('BAD_REQUEST');
 };
-const isEngine = (engine) => engine === 'google' || engine === 'claude';
+const isEngine = (engine) => engine === 'google' || engine === 'ai';
 
 /** Copies only known, valid fields; content scripts share a process with untrusted pages. */
 export function cleanTextRequest(raw) {
@@ -246,7 +246,7 @@ export function cleanTextRequest(raw) {
   if (raw.text.length > MAX_TEXT_CHARS) throw new TranslateError('TOO_LONG');
   for (const name of ['source', 'target']) ensure(raw[name] === undefined || isLanguage(raw[name]));
   ensure(raw.context === undefined || typeof raw.context === 'string');
-  return { text: raw.text, engine: raw.engine, source: raw.source, target: raw.target, context: raw.context?.slice(0, CLAUDE_LIMITS.contextChars) };
+  return { text: raw.text, engine: raw.engine, source: raw.source, target: raw.target, context: raw.context?.slice(0, AI_LIMITS.contextChars) };
 }
 
 export function cleanSegmentsRequest(raw) {

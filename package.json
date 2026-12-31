@@ -1,8 +1,8 @@
 {
   "name": "tidy-translate-chrome-extension",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "Chrome extension to translate selected text and whole web pages with Google Translate API and Claude AI.",
+  "description": "Chrome extension to translate selected text and whole web pages with Google Translate API and AI (Claude, GPT, Gemini, DeepSeek).",
   "repository": "github:juzser/tidy-translate-chrome-extension",
   "license": "MIT",
   "type": "module",
@@ -11,7 +11,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "node --test \"test/**/*.test.mjs\"",
-    "test:e2e": "node --test test/e2e/page.e2e.mjs test/e2e/selection.e2e.mjs test/e2e/auto.e2e.mjs test/e2e/follow.e2e.mjs test/e2e/reload.e2e.mjs test/e2e/worker.e2e.mjs",
+    "test:e2e": "node --test test/e2e/page.e2e.mjs test/e2e/selection.e2e.mjs test/e2e/auto.e2e.mjs test/e2e/providers.e2e.mjs test/e2e/languages.e2e.mjs test/e2e/follow.e2e.mjs test/e2e/reload.e2e.mjs test/e2e/worker.e2e.mjs",
     "test:e2e:claude": "node --test test/e2e/claude.e2e.mjs",
     "package": "node scripts/package.mjs",
     "test:perf": "node --test test/e2e/perf.e2e.mjs"

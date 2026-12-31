@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import '../extension/content/core.js';
+import '../extension/content/picker.js';
+import { LANGUAGE_CODES } from '../extension/shared/languages.js';
+import { PROVIDERS } from '../extension/shared/providers.js';
+import { MIN_CHARS } from '../extension/worker/ai.js';
 
 const { CTE } = globalThis;
 
@@ -61,11 +65,39 @@ test('retryDelay: waits for a rate limit, gives up on what the user must fix', (
 });
 
 test('usefulError: Google\'s problem, unless Google is just not set up', () => {
-  const [limit, noKey, timeout] = ['LIMIT_REACHED', 'NO_KEY', 'CLAUDE_TIMEOUT'].map((code) => ({ code }));
+  const [limit, noKey, timeout] = ['LIMIT_REACHED', 'NO_KEY', 'AI_TIMEOUT'].map((code) => ({ code }));
   assert.equal(CTE.usefulError(limit, timeout), limit);
   assert.equal(CTE.usefulError(noKey, timeout), timeout);
   assert.equal(CTE.usefulError(noKey, undefined), noKey);
   assert.equal(CTE.usefulError(undefined, timeout), timeout);
+});
+
+const entries = LANGUAGE_CODES.map(CTE.languageEntry);
+const found = (text) => CTE.findLanguages(entries, text).map(({ code }) => code);
+
+test('languages are found by English name, own name and code, without case and accents', () => {
+  assert.deepEqual(found('GERM'), ['de']);
+  assert.deepEqual(found('deuts'), ['de']);
+  assert.deepEqual(found('espanol'), ['es']);
+  assert.deepEqual(found('Français'), ['fr']);
+  assert.deepEqual(found('turkce'), ['tr']);
+  assert.deepEqual(found('日本'), ['ja']);
+  assert.deepEqual(found('한'), ['ko']);
+  assert.deepEqual(found('  zh-tw '), ['zh-TW']);
+  assert.deepEqual(found('chinese'), ['zh-CN', 'zh-TW']);
+  assert.deepEqual(found('klingon'), []);
+  assert.equal(found('').length, LANGUAGE_CODES.length);
+});
+
+test('the best match comes first: the code, then names that start with the text, then by name', () => {
+  assert.deepEqual(found('es').slice(0, 2), ['es', 'et'], 'Spanish by its code, Estonian by its name');
+  const names = CTE.findLanguages(entries, 'an').map(({ name }) => name);
+  assert.ok(names.length > 5);
+  assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)), 'none starts with it');
+  const inside = found('ma'); // Malay, magyar; then German, Romanian ...
+  assert.ok(inside.indexOf('ms') < inside.indexOf('de') && inside.indexOf('hu') < inside.indexOf('de'));
+  assert.deepEqual(CTE.languageEntry('es'), { code: 'es', name: 'Spanish', own: 'Español' });
+  assert.equal(CTE.languageEntry('en').own, '', 'not twice');
 });
 
 test('markup drops elements around the whole passage and numbers the rest', () => {
@@ -92,13 +124,29 @@ test('every message in use exists', () => {
 test('every error code has a message', () => {
   const codes = files.flatMap((file) => [...read(file).matchAll(/TranslateError\('(\w+)'/g)].map((match) => match[1]))
     .concat(['BAD_KEY', 'API_DISABLED', 'BILLING', 'KEY_RESTRICTED', 'FORBIDDEN', 'BAD_REQUEST', 'SERVICE', 'NETWORK', 'TIMEOUT', 'HOST_MISSING', 'HOST_FORBIDDEN', 'HOST_STOPPED', 'RELOAD_PAGE', 'DISCONNECTED',
-      'CLAUDE_BAD_REQUEST', 'CLAUDE_NOT_FOUND', 'CLAUDE_NOT_LOGGED_IN', 'CLAUDE_RATE_LIMITED', 'CLAUDE_TIMEOUT', 'CLAUDE_BAD_OUTPUT', 'CLAUDE_INTERNAL', 'INTERNAL', 'PAUSED', 'STORAGE_UNSAFE', 'HOST_OUTDATED', 'UPDATE_OFFLINE', 'UPDATE_RATE_LIMITED', 'UPDATE_FAILED']);
-  for (const code of codes) if (code !== 'CANCELLED') assert.ok(`error_${code}` in messages && `short_${code}` in messages, code);
+      ...files.filter((file) => file.startsWith('worker/')).flatMap((file) => [...read(file).matchAll(/'((?:AI|CLI|CLAUDE|CODEX)_[A-Z_]+)'/g)].map((match) => match[1])), 'INTERNAL', 'PAUSED', 'STORAGE_UNSAFE', 'HOST_OUTDATED', 'UPDATE_OFFLINE', 'UPDATE_RATE_LIMITED', 'UPDATE_FAILED']);
+  for (const code of codes) if (!['CANCELLED', 'AI_BLANK', 'AI_MONTHLY_LIMIT'].includes(code)) assert.ok(`error_${code}` in messages && `short_${code}` in messages, code);
+});
+
+test('the provider is named by the caller, so no message knows one that is not meant', () => {
+  const values = Object.entries(messages).filter(([name]) => /^(short|error)_(AI|CLI|HOST)_/.test(name) && !name.endsWith('AI_BROWSER_BLOCKED'));
+  assert.ok(values.length > 30);
+  for (const [name, { message }] of values) assert.ok(!PROVIDERS.some((provider) => message.includes(provider.name)), name);
+  assert.ok(read('options/providers.js').includes(`MIN_CHARS = ${MIN_CHARS};`));
+  for (const { id, name, title, company, via, host, keyUrl } of PROVIDERS) {
+    assert.ok(id && name && title.startsWith(name) && company && (via === 'host' ? host : new URL(keyUrl)), id);
+  }
+});
+
+test('no message is left over', () => {
+  const code = files.map(read).join('\n');
+  const built = /^(short|error|menu|theme)_/;
+  for (const name of Object.keys(messages)) assert.ok(built.test(name) || new RegExp(`['"]${name}['"]|__MSG_${name}__`).test(code + read('manifest.json')), name);
 });
 
 test('no code can turn text into HTML, and only one file knows the Google address', () => {
   for (const file of files) assert.doesNotMatch(read(file), /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|console\.(log|info|warn|error|debug)/, file);
   assert.deepEqual(files.filter((file) => read(file).includes('translation.googleapis.com')), ['worker/google.js']);
-  const { host_permissions: hosts, content_scripts: [{ matches }] } = JSON.parse(read('manifest.json'));
-  assert.deepEqual(hosts, matches, 'no more than the content scripts already have');
+  const { host_permissions: hosts, content_scripts: scripts } = JSON.parse(read('manifest.json'));
+  for (const { matches } of scripts) assert.deepEqual(hosts, matches, 'no more than the content scripts already have');
 });

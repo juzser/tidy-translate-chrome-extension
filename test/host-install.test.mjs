@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { encodeFrame, FrameDecoder } from '../host/framing.mjs';
-import { EXTENSION_IDS, extensionIdFromKey } from '../host/paths.mjs';
+import { EXTENSION_IDS, extensionIdFromKey, installPaths } from '../host/paths.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const readJson = (path) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
@@ -30,9 +30,10 @@ async function ping(hosts, stops) {
   });
   child.stdin.end();
   await exited;
+  delete answer.providers?.gpt; // depends on whether this computer has the Codex CLI
   return answer;
 }
-const PONG = { id: 1, type: 'pong', version: VERSION, claude: true };
+const PONG = { id: 1, type: 'pong', version: VERSION, claude: true, providers: { claude: true } };
 
 function setup(t) {
   const root = mkdtempSync(join(tmpdir(), "cte it's a dir "));
@@ -117,6 +118,32 @@ test('a claude inside a project, which npx puts first on PATH, is not used', (t)
   const wrapper = readFileSync(path, 'utf8');
   assert.ok(wrapper.includes('/real bin/claude'));
   assert.ok(!wrapper.includes('node_modules') && !wrapper.includes('/here'));
+});
+
+test('codex-login uses a folder of its own, and uninstall logs out of it and leaves what Codex wrote', async (t) => {
+  const { root, claude, profile, stops } = setup(t);
+  const [codex, logFile] = [join(root, 'my codex'), join(root, 'log.jsonl')];
+  const fake = fileURLToPath(new URL('host-fake-codex.mjs', import.meta.url));
+  const quote = (path) => `'${path.replaceAll("'", `'\\''`)}'`;
+  writeFileSync(codex, `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(fake)} good ${quote(logFile)} "$@"\n`);
+  chmodSync(codex, 0o755);
+  const args = ['--user-data-dir', profile, '--codex', codex];
+  assert.match(run('codex-login.mjs', args).stderr, /install the connection first/);
+  assert.equal(run('install.mjs', [...args, '--claude', claude]).status, 0);
+  const result = run('codex-login.mjs', args, { OPENAI_API_KEY: 'x' });
+  assert.equal(result.status, 0, result.stderr);
+  const folder = join(installPaths(profile).dir, 'codex');
+  const calls = () => readFileSync(logFile, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  assert.deepEqual([calls()[0].args, calls()[0].env.CODEX_HOME, calls()[0].env.OPENAI_API_KEY], [['login'], join(folder, 'home'), undefined]);
+  assert.equal(statSync(join(folder, 'home')).mode & 0o777, 0o700);
+  assert.ok(!result.stdout.includes('dummy'), 'the login is not shown');
+  const removed = run('uninstall.mjs', ['--user-data-dir', profile]);
+  assert.equal(removed.status, 0, removed.stderr);
+  assert.match(removed.stdout, /Logged Codex out/);
+  assert.match(removed.stdout, /Files that Codex wrote for itself were left/);
+  assert.deepEqual([calls().at(-1).args, calls().at(-1).env.CODEX_HOME], [['logout'], join(folder, 'home')]);
+  assert.deepEqual(readdirSync(folder), ['home']);
+  assert.equal(stops.length, 0);
 });
 
 test('uninstall leaves a manifest that belongs to something else', (t) => {

@@ -19,7 +19,7 @@ section { padding: 0 16px 14px; }
 .usage, .engines { border-top: 1px solid var(--line); padding-top: 12px; }
 .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 24px; font-size: 13px; }
 .usage .meter { margin-top: 7px; }
-.usage .numbers { color: var(--muted); }
+.line .numbers { color: var(--muted); white-space: nowrap; }
 .engines { display: grid; gap: 7px; }
 .state { display: inline-flex; align-items: center; gap: 7px; height: auto; padding: 0; border: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 400; }
 .state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #a9b0b7; }

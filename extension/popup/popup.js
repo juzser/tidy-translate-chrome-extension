@@ -1,3 +1,4 @@
+import { providerOf } from '../shared/providers.js';
 import { ask, formatNumber, localize, nameOf, setTheme, showMeter } from '../shared/ui.js';
 import { showUpdateNotice } from '../shared/update-notice.js';
 
@@ -11,6 +12,8 @@ let target = state.settings.primary;
 setTheme(state.settings.theme);
 const t = localize();
 document.title = t('appName');
+
+const activeProvider = () => providerOf(state.settings.aiProvider);
 
 const openOptions = (hash) => {
   chrome.tabs.create({ url: chrome.runtime.getURL(`options/options.html${hash}`) });
@@ -37,7 +40,7 @@ const isPaused = () => Boolean(page?.active && (page.budgetPaused || page.error?
 function statusText() {
   if (!page) return [t('pageUnavailable'), false];
   if (isPaused()) return [t('error_PAUSED'), false];
-  if (page.error) return [t(`error_${page.error.code}`), true];
+  if (page.error) return [t(`error_${page.error.code}`, activeProvider().name), true];
   if (!page.active) return ['', false];
   if (page.paused) return [t('pageWaiting'), false];
   if (page.pending > 0) return [t('pageWorking'), false];
@@ -46,7 +49,9 @@ function statusText() {
 }
 
 function render() {
-  const { settings, keyEnd, usage, hostState } = state;
+  const { settings, keyEnd, usage } = state;
+  const { name, title } = activeProvider();
+  const about = state.providers.find(({ id }) => id === settings.aiProvider);
   const translated = Boolean(page && (page.active || page.changed > 0));
   showUpdateNotice($('update'), state, t, { isOpen: false, onDismiss: refresh });
   $('continue').hidden = !isPaused();
@@ -54,10 +59,10 @@ function render() {
   $('main').disabled = !page || (!translated && !keyEnd);
   $('main').textContent = translated ? t('showOriginal') : t('translatePage');
   $('main').classList.toggle('primary', !translated);
-  const redoWith = page?.active && page.engine === 'claude' ? 'google' : 'claude';
+  const redoWith = page?.active && page.engine === 'ai' ? 'google' : 'ai';
   $('redo').dataset.engine = redoWith;
   $('redo').disabled = !page || (redoWith === 'google' && !keyEnd);
-  $('redo').textContent = redoWith === 'google' ? t('redoGoogle') : page?.active ? t('redoClaude') : t('withClaude');
+  $('redo').textContent = redoWith === 'google' ? t('redoGoogle') : t(page?.active ? 'redoAi' : 'withAi', name);
   const [text, isError] = statusText();
   if ($('status').textContent !== text) $('status').textContent = text;
   $('status').classList.toggle('error', isError);
@@ -66,9 +71,14 @@ function render() {
   showMeter($('meter'), usage, settings.monthlyLimit);
   $('google').textContent = keyEnd ? t('engineReady') : t('engineNoKey');
   $('google').className = `state ${keyEnd ? 'good' : 'bad'}`;
-  $('claude').textContent = hostState === 'OK' ? t('engineReady') : hostState === 'HOST_OUTDATED' ? t('engineOutdated') : hostState ? t('engineProblem') : t('engineUnknown');
-  $('claude').className = `state ${hostState === 'OK' ? 'good' : hostState ? 'bad' : ''}`;
-  $('claude').title = hostState && hostState !== 'OK' ? t(`error_${hostState}`) : '';
+  // Without a contact so far nothing is known about a CLI; a key is there or not.
+  const problem = about.hostState && about.hostState !== 'OK' ? about.hostState : null;
+  $('ai-name').textContent = title;
+  $('ai').textContent = about.isSetUp ? t(problem ? 'engineOutdated' : 'engineReady') : t(problem ? 'engineProblem' : 'hostState' in about ? 'engineUnknown' : 'engineNoKey');
+  $('ai').className = `state ${about.isSetUp && !problem ? 'good' : problem || !('hostState' in about) ? 'bad' : ''}`;
+  $('ai').title = problem ? t(`error_${problem}`, name) : '';
+  $('ai-usage').hidden = !about.usage;
+  if (about.usage) $('ai-chars').textContent = t('usageValue', formatNumber(about.usage.chars), formatNumber(about.limit));
   $('show-icon').checked = settings.showIcon;
 }
 
@@ -95,7 +105,7 @@ $('continue').addEventListener('click', async () => {
 $('redo').addEventListener('click', () => start($('redo').dataset.engine));
 $('settings').addEventListener('click', () => openOptions(''));
 $('add-key').addEventListener('click', () => openOptions('#key'));
-$('claude').addEventListener('click', () => openOptions('#claude'));
+$('ai').addEventListener('click', () => openOptions('#ai'));
 $('show-icon').addEventListener('change', () => ask({ type: 'settings-save', patch: { showIcon: $('show-icon').checked } }));
 
 await refresh();

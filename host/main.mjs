@@ -10,6 +10,7 @@ const temporaryDir = process.env.CTE_WORK_DIR ? null : mkdtempSync(join(tmpdir()
 const server = new HostServer({
   claudePath: process.env.CTE_CLAUDE || 'claude',
   model: process.env.CTE_MODEL || undefined,
+  codexDir: process.env.CTE_CODEX_DIR,
   workDir: temporaryDir ?? process.env.CTE_WORK_DIR,
   send: (message) => process.stdout.write(encodeFrame(message)),
 });
@@ -43,5 +44,3 @@ for (const event of ['uncaughtException', 'unhandledRejection']) {
     stop(1);
   });
 }
-
-server.warm();

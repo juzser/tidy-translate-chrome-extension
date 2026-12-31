@@ -8,13 +8,13 @@ import { Budget, Cooldown, Limiter, Pacer } from '../extension/worker/flow.js';
 import { googleTranslate } from '../extension/worker/google.js';
 import { NativeClient, needsSetup } from '../extension/worker/native.js';
 import { Settings, Usage, billingMonth, cleanSettings, defaultSettings } from '../extension/worker/store.js';
-import { CLAUDE_LIMITS, Translator, cleanSegmentsRequest, cleanTextRequest, pack } from '../extension/worker/translator.js';
+import { AI_LIMITS, Translator, cleanSegmentsRequest, cleanTextRequest, pack } from '../extension/worker/translator.js';
 import { FakeStorage } from './ext-fakes.mjs';
 
 test('languages and limits agree with the host', () => {
   assert.deepEqual([...LANGUAGE_CODES].sort(), Object.keys(LANGUAGES).sort());
-  assert.ok(CLAUDE_LIMITS.chars <= LIMITS.batchChars && CLAUDE_LIMITS.segments <= LIMITS.segments && CLAUDE_LIMITS.parts <= LIMITS.parts);
-  assert.ok(CLAUDE_LIMITS.textChars <= LIMITS.textChars && CLAUDE_LIMITS.contextChars <= LIMITS.contextChars);
+  assert.ok(AI_LIMITS.chars <= LIMITS.batchChars && AI_LIMITS.segments <= LIMITS.segments && AI_LIMITS.parts <= LIMITS.parts);
+  assert.ok(AI_LIMITS.textChars <= LIMITS.textChars && AI_LIMITS.contextChars <= LIMITS.contextChars);
 });
 
 test('language codes are normalised', () => {
@@ -43,23 +43,23 @@ test('stored settings are kept whatever the browser language is; unknown ones ar
   const storage = new FakeStorage();
   storage.data = { settings: { primary: 'fr', secondary: 'ja', oldSetting: 'fr', theme: 'dark', showIcon: false, monthlyLimit: 5 }, googleKey: 'AIzaKept_123' };
   const settings = new Settings(storage, undefined, 'de');
-  const expected = { primary: 'fr', secondary: 'ja', theme: 'dark', showIcon: false, checkUpdates: true, autoClaude: false, monthlyLimit: 5 };
+  const expected = { primary: 'fr', secondary: 'ja', theme: 'dark', showIcon: false, checkUpdates: true, aiProvider: 'claude-cli', autoAi: false, monthlyLimit: 5, aiLimits: {} };
   assert.deepEqual(await settings.get(), expected);
   await settings.update({ theme: 'light' });
   assert.deepEqual(storage.data.settings, { ...expected, theme: 'light' });
   assert.equal(await settings.getKey(), 'AIzaKept_123');
 });
 
-test('Claude translates automatically only when the user turned that on', async () => {
+test('the AI translates automatically only when the user turned that on', async () => {
   const settings = new Settings(new FakeStorage(), undefined, 'es');
-  assert.equal((await settings.get()).autoClaude, false);
-  for (const value of ['yes', 1, null]) assert.equal((await settings.update({ autoClaude: value })).autoClaude, false);
-  assert.equal((await settings.update({ autoClaude: true })).autoClaude, true);
+  assert.equal((await settings.get()).autoAi, false);
+  for (const value of ['yes', 1, null]) assert.equal((await settings.update({ autoAi: value })).autoAi, false);
+  assert.equal((await settings.update({ autoAi: true })).autoAi, true);
 });
 
 test('only a connection that is known to be missing stops automatic requests', () => {
-  for (const state of ['HOST_MISSING', 'HOST_FORBIDDEN', 'CLAUDE_NOT_FOUND']) assert.equal(needsSetup(state), true, state);
-  for (const state of [undefined, 'OK', 'HOST_OUTDATED', 'HOST_STOPPED', 'CLAUDE_NOT_LOGGED_IN']) assert.equal(needsSetup(state), false, state);
+  for (const state of ['HOST_MISSING', 'HOST_FORBIDDEN', 'CLAUDE_NOT_FOUND', 'CODEX_NOT_FOUND']) assert.equal(needsSetup(state), true, state);
+  for (const state of [undefined, 'OK', 'HOST_OUTDATED', 'HOST_STOPPED', 'CLAUDE_NOT_LOGGED_IN', 'CODEX_NOT_LOGGED_IN', 'CODEX_UNSAFE']) assert.equal(needsSetup(state), false, state);
 });
 
 test('settings saved at the same time do not overwrite each other', async () => {
@@ -170,7 +170,7 @@ test('cooldown: a call sent before a refusal cannot end the pause when it succee
 
 test('page budget: per tab, stored, atomic, and only a user action ends the pause', async () => {
   const storage = new FakeStorage();
-  const limits = { google: 100, claude: 50 };
+  const limits = { google: 100, ai: 50 };
   const budget = new Budget(storage, limits);
   const results = await Promise.allSettled(Array.from({ length: 20 }, () => budget.spend(1, 'google', 10)));
   assert.equal(results.filter(({ status }) => status === 'fulfilled').length, 10);
@@ -178,10 +178,10 @@ test('page budget: per tab, stored, atomic, and only a user action ends the paus
   assert.equal(await budget.isPaused(1), true);
   const restarted = new Budget(storage, limits);
   await assert.rejects(restarted.spend(1, 'google', 1), { code: 'PAUSED' });
-  await assert.rejects(restarted.spend(1, 'claude', 1), { code: 'PAUSED' });
-  await restarted.spend(2, 'claude', 50);
+  await assert.rejects(restarted.spend(1, 'ai', 1), { code: 'PAUSED' });
+  await restarted.spend(2, 'ai', 50);
   assert.equal(await restarted.isPaused(2), false);
-  await assert.rejects(restarted.spend(2, 'claude', 1), { code: 'PAUSED' });
+  await assert.rejects(restarted.spend(2, 'ai', 1), { code: 'PAUSED' });
   await restarted.renew(1);
   await restarted.spend(1, 'google', 100);
   await restarted.giveBack(1, 'google', 40);
@@ -195,7 +195,7 @@ test('pack respects size and count', () => {
 
 // ---- Translator ----
 
-async function translatorWith({ google, native, key = 'AIzaGoodKey_123', settings: patch = {} } = {}) {
+async function translatorWith({ google, ai, key = 'AIzaGoodKey_123', settings: patch = {} } = {}) {
   const storage = new FakeStorage();
   const settings = new Settings(storage, undefined, 'es');
   if (key) await settings.setKey(key);
@@ -203,7 +203,7 @@ async function translatorWith({ google, native, key = 'AIzaGoodKey_123', setting
   const usage = new Usage(storage);
   const calls = [];
   const translator = new Translator({
-    settings, usage, native, limiter: new Limiter(2), cooldown: new Cooldown(new FakeStorage()), pacer: new Pacer(0),
+    settings, usage, ai, limiter: new Limiter(2), cooldown: new Cooldown(new FakeStorage()), pacer: new Pacer(0),
     google: async (request) => {
       calls.push(request);
       return google(request);
@@ -298,11 +298,11 @@ test('after a rate limit nothing more is sent until the pause is over', async ()
   assert.equal(calls.length, 2, 'the key test is sent anyway');
 });
 
-test('Claude: page segments, failures and kept code', async () => {
-  const native = { request: async (message) => ({ segments: message.segments.filter(({ id }) => id !== 1).map(({ id, parts }) => ({ id, parts: parts.map((part) => part.toUpperCase()) })), failed: [1] }) };
-  const { translator, calls } = await translatorWith({ native });
+test('AI: page segments, failures and kept code', async () => {
+  const ai = { request: async (message) => ({ segments: message.segments.filter(({ id }) => id !== 1).map(({ id, parts }) => ({ id, parts: parts.map((part) => part.toUpperCase()) })), failed: [1] }) };
+  const { translator, calls } = await translatorWith({ ai });
   const segments = [{ id: 7, parts: ['run ', 'npm i', ' now'], keep: [1] }, { id: 8, parts: ['bad'] }];
-  const { results } = await translator.segments({ segments, target: 'es', engine: 'claude', title: 'T' });
+  const { results } = await translator.segments({ segments, target: 'es', engine: 'ai', title: 'T' });
   assert.deepEqual(results, [{ id: 7, parts: ['RUN ', 'npm i', ' NOW'] }, { id: 8, failed: true }]);
   assert.equal(calls.length, 0);
 });
@@ -318,14 +318,14 @@ test('requests from content scripts are checked and copied', () => {
 });
 
 test('the page budget is asked before sending, for both engines, and not for selected text', async () => {
-  const native = { request: async (message) => ({ segments: message.segments, failed: [] }) };
-  const { translator, calls } = await translatorWith({ google: echo, native });
+  const ai = { request: async (message) => ({ segments: message.segments, failed: [] }) };
+  const { translator, calls } = await translatorWith({ google: echo, ai });
   const spent = [];
   const budget = { spend: async (engine, chars) => { spent.push([engine, chars]); if (spent.length > 2) throw new TranslateError('PAUSED'); }, giveBack: async () => {} };
   const ask = (text, engine) => translator.segments({ segments: [{ id: 1, parts: [text] }], target: 'es', engine }, { budget });
   await ask('Hello', 'google');
-  await ask('Hello', 'claude');
-  assert.deepEqual(spent, [['google', 5], ['claude', 5]]);
+  await ask('Hello', 'ai');
+  assert.deepEqual(spent, [['google', 5], ['ai', 5]]);
   const stopped = await ask('Other', 'google');
   assert.equal(stopped.error.code, 'PAUSED');
   assert.equal(calls.length, 1);

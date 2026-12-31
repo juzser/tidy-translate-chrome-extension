@@ -59,7 +59,7 @@ test('a content script can reach neither the key nor the settings messages, even
   const attempt = () => page.view.run(`async () => {
     const tries = {};
     for (const area of ['local', 'session']) tries[area] = await chrome.storage[area].get(null).then((data) => JSON.stringify(data), (error) => 'refused');
-    for (const type of ['state', 'key-save', 'key-delete', 'key-test', 'settings-save', 'update-check', 'update-dismiss']) {
+    for (const type of ['state', 'key-save', 'key-delete', 'key-test', 'settings-save', 'update-check', 'update-dismiss', 'host-check']) {
       tries[type] = await Promise.race([chrome.runtime.sendMessage({ type, key: 'AIzaEvilKeyFromThePage', patch: {} }).then((r) => JSON.stringify(r ?? null), () => 'refused'), new Promise((r) => setTimeout(r, 500, 'no answer'))]);
     }
     tries.config = JSON.stringify(await chrome.runtime.sendMessage({ type: 'config' }));
@@ -70,7 +70,7 @@ test('a content script can reach neither the key nor the settings messages, even
     const tries = await attempt();
     assert.ok(!JSON.stringify(tries).includes(KEY), round);
     assert.equal(tries.local, 'refused');
-    for (const type of ['state', 'key-save', 'key-delete', 'key-test', 'settings-save', 'update-check', 'update-dismiss']) assert.ok(['null', 'refused', 'no answer'].includes(tries[type]), `${type}: ${tries[type]}`);
+    for (const type of ['state', 'key-save', 'key-delete', 'key-test', 'settings-save', 'update-check', 'update-dismiss', 'host-check']) assert.ok(['null', 'refused', 'no answer'].includes(tries[type]), `${type}: ${tries[type]}`);
   }
   assert.equal((await browser.ask({ type: 'state' })).keyEnd, '1234');
   assert.equal(await page.evaluate(() => typeof window.CTE), 'undefined');
@@ -215,9 +215,9 @@ test('options: key and usage first, two columns, one on a narrow window, in read
 test('options: the command to connect Claude has the version, and an older connection asks for an update', async () => {
   const { options } = browser;
   const version = await options.evaluate(() => chrome.runtime.getManifest().version);
-  assert.equal(await options.textContent('#command'), `npx --yes github:juzser/tidy-translate-chrome-extension#v${version}`);
-  assert.equal(await options.locator('#claude ol > li').count(), 3);
-  assert.equal(await options.getAttribute('#claude a', 'href'), 'https://code.claude.com');
+  assert.equal(await options.textContent('#set-up-claude-cli code'), `npx --yes github:juzser/tidy-translate-chrome-extension#v${version}`);
+  assert.equal(await options.locator('#set-up-claude-cli ol > li').count(), 3);
+  assert.equal(await options.getAttribute('#set-up-claude-cli a', 'href'), 'https://code.claude.com');
   const worker = await browser.worker();
   const answerWith = (answer) => worker.evaluate((v) => {
     self.realConnect ??= chrome.runtime.connectNative;
@@ -227,9 +227,9 @@ test('options: the command to connect Claude has the version, and an older conne
     };
   }, answer);
   await answerWith('0.1.0');
-  await options.click('#host-check');
-  await until(async () => /older version/.test(await options.textContent('#host-result')), 'update notice');
-  assert.equal((await browser.ask({ type: 'state' })).hostState, 'HOST_OUTDATED');
+  await options.click('#set-up-claude-cli .check');
+  await until(async () => /older version/.test(await options.textContent('#set-up-claude-cli .result')), 'update notice');
+  assert.equal((await browser.provider('claude-cli')).hostState, 'HOST_OUTDATED');
   await browser.stopWorker(); // drops the fake connection
 });
 

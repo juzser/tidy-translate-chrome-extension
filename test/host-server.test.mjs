@@ -58,7 +58,7 @@ const batch = (id, mode = 'ok', segments = [{ id: 's1', parts: [`FAKE:${mode}`, 
 test('ping reports the version and whether claude is present', async (t) => {
   const { host, final } = start(t);
   host.handle({ id: 1, type: 'ping' });
-  assert.deepEqual(await final(1), { id: 1, type: 'pong', version: VERSION, claude: true });
+  assert.deepEqual(await final(1), { id: 1, type: 'pong', version: VERSION, claude: true, providers: { claude: true, gpt: false } });
   const missing = start(t, { claudePath: '/nonexistent/claude' });
   missing.host.handle({ id: 1, type: 'ping' });
   assert.equal((await missing.final(1)).claude, false);
@@ -267,6 +267,7 @@ test('an oversized frame gets an error and ends the host', async (t) => {
 
 test('without a work directory setting the host uses and removes a temporary one', async (t) => {
   const { child, exited, log } = spawnMain(t, { CTE_WORK_DIR: '' });
+  child.stdin.write(encodeFrame({ id: 1, type: 'ping' }));
   await until(() => log('start').length === 2, 'warm pool');
   const { cwd } = log('start')[0];
   assert.ok(existsSync(cwd));

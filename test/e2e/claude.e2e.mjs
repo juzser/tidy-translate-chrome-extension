@@ -52,7 +52,7 @@ const timed = async (t, label, action) => {
 };
 
 test('Chrome starts the host and it answers', async (t) => {
-  assert.equal(await timed(t, 'start and ping', () => browser.ask({ type: 'host-check' })), 'OK');
+  assert.equal(await timed(t, 'start and ping', () => browser.ask({ type: 'host-check', provider: 'claude-cli' })), 'OK');
   assert.equal(hostPids(profileDir).length, 1);
 });
 
@@ -66,11 +66,11 @@ test('selection: Google first, then Claude with the context of the sentence', as
   await until(async () => (await page.view.bubble()).busy, 'Claude at work');
   const working = await page.view.bubble();
   assert.match(working.text, /^Después de la tormenta/, 'the Google text stays readable');
-  assert.equal(working.claude, true);
+  assert.equal(working.ai, true);
   await shoot(page, 'bubble-claude-working-light');
   const bubble = await timed(t, 'sentence', () => until(async () => { const b = await page.view.bubble(); return b.busy ? null : b; }, 'Claude', 30_000));
   t.diagnostic(`Claude: ${bubble.text ?? bubble.problem}`);
-  assert.ok(bubble.text && bubble.claude);
+  assert.ok(bubble.text && bubble.ai);
   await sleep(200);
   await shoot(page, 'bubble-claude-result-light');
   await page.keyboard.press('Escape');
@@ -81,7 +81,7 @@ test('selection: Google first, then Claude with the context of the sentence', as
   await until(async () => (await page.view.bubble())?.text === 'banco', 'Google');
   await timed(t, 'word', async () => {
     await page.view.click('.bubble .slot');
-    await until(async () => { const b = await page.view.bubble(); return !b.busy && b.claude; }, 'Claude', 30_000);
+    await until(async () => { const b = await page.view.bubble(); return !b.busy && b.ai; }, 'Claude', 30_000);
   });
   await page.view.click('.more');
   await sleep(200);
@@ -97,7 +97,7 @@ test('page: redo with Claude keeps links and code, then restore', async (t) => {
   const page = await browser.open('/river');
   const before = await page.evaluate(() => document.body.textContent);
   await timed(t, 'page', async () => {
-    await browser.startPage(page, { engine: 'claude' });
+    await browser.startPage(page, { engine: 'ai' });
     await until(async () => { const s = await page.view.status(); return s.error || (s.done >= 4 && s.pending === 0); }, 'page', 40_000);
   });
   assert.equal((await page.view.status()).error, null);
@@ -111,24 +111,24 @@ test('page: redo with Claude keeps links and code, then restore', async (t) => {
 });
 
 test('automatic: Google\'s text first, then Claude\'s, after one press', async (t) => {
-  await browser.ask({ type: 'settings-save', patch: { autoClaude: true } });
+  await browser.ask({ type: 'settings-save', patch: { autoAi: true } });
   const page = await browser.open('/river');
   await selectText(page, '#idiom');
   await until(() => page.view.hasIcon(), 'icon');
   await page.view.click('.start');
   const google = await timed(t, 'Google (mock)', () => until(async () => { const b = await page.view.bubble(); return b?.text ? b : null; }, 'Google'));
   assert.match(google.text, /^Después de la tormenta/);
-  assert.deepEqual([google.busy, google.claude], [true, true]);
+  assert.deepEqual([google.busy, google.ai], [true, true]);
   const claude = await timed(t, 'then Claude', () => until(async () => { const b = await page.view.bubble(); return b.busy ? null : b; }, 'Claude', 30_000));
   t.diagnostic(`Claude: ${claude.text}`);
-  assert.deepEqual([claude.claude, claude.aiFailed, claude.problem], [true, false, null]);
-  await browser.ask({ type: 'settings-save', patch: { autoClaude: false } });
+  assert.deepEqual([claude.ai, claude.aiFailed, claude.problem], [true, false, null]);
+  await browser.ask({ type: 'settings-save', patch: { autoAi: false } });
   await page.close();
 });
 
 test('a killed host is started again for the next request', async (t) => {
   for (const pid of hostPids(profileDir)) process.kill(Number(pid), 'SIGKILL');
   await sleep(300);
-  assert.equal(await timed(t, 'restart', () => browser.ask({ type: 'host-check' })), 'OK');
+  assert.equal(await timed(t, 'restart', () => browser.ask({ type: 'host-check', provider: 'claude-cli' })), 'OK');
   assert.equal(hostPids(profileDir).length, 1);
 });

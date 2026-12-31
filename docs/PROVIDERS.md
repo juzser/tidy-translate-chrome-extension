@@ -1,60 +1,82 @@
-# AI providers (planned for 0.3.0)
+# AI providers
 
-The "translate with AI" step (shortcut again, bubble icon, popover, popup, menu) can use Claude,
-GPT, Gemini or DeepSeek. Google Translate stays the default first step.
+Since 0.3.0 the "translate with AI" step (shortcut again, bubble icon, popover, popup, menu, automatic
+translation) uses one provider out of six. Google Cloud Translation stays the first step.
 
-## Behaviour
-- Options has one section "AI translation" with six choices, exactly one of them active:
-  Claude (CLI), Claude (API key), GPT (Codex CLI), GPT (API key), Gemini (API key), DeepSeek (API key).
-  Group them by provider, each with its state, key field where needed, Test, and a toggle.
-  Turning one on turns the others off. A choice that is not set up cannot be turned on.
-  Claude (CLI) is active at first.
-- Never switch silently from a CLI to an API key: that one costs money per use.
-- All labels and the bubble icon follow the active provider ("Translate with Gemini").
-- CLI choices go through the native host, without a key. API choices are called directly from the service
-  worker with the user's own key, so they need no host and also work on Windows.
-- Keys follow every rule of the Google key: trusted storage only, never in content scripts, URLs,
-  logs, errors or git; each key is only ever sent to its own provider's host.
-- Same prompts, untrusted-text rules, batch parts protocol and validation as the host. Keep one
-  source for the prompts instead of two copies that drift apart.
-- Per-tab budget as for Claude. These APIs cost money: also count characters per provider and month,
-  with an adjustable limit.
-- Switching the provider never sends anything by itself. Privacy text names the active provider.
-
-## API facts (official docs, read 2026-12-31; check again when building)
-| | OpenAI | Gemini | DeepSeek |
+| Id | Shown as | How | Default model |
 | --- | --- | --- | --- |
-| Endpoint | `POST api.openai.com/v1/responses` | `POST generativelanguage.googleapis.com/v1beta/interactions` | `POST api.deepseek.com/chat/completions` |
-| Auth header | `Authorization: Bearer` | `x-goog-api-key` | `Authorization: Bearer` |
-| Default model | `gpt-6-luna` | `gemini-3.5-flash-lite` | `deepseek-flash` |
-| $ per 1M tokens in / out | 0.10 / 0.50 | 0.30 / 2.50 (unverified) | 0.15 / 0.60 off-peak, double at peak |
-| Least thinking | `reasoning.effort: "none"` | `thinking_level: "minimal"` (default) | `thinking: {type: "disabled"}` |
-| Structured output | strict JSON schema | JSON schema | `json_object` only; may return blanks |
-| No balance | 429 `credit_balance_exhausted` | 402 | 402 |
-| Wrong key | 401 | 401 (a new key may need a minute) | 401 |
+| `claude-cli` (active at first) | Claude (CLI) | native host, Claude plan | `sonnet` |
+| `claude-api` | Claude (API key) | service worker | `claude-haiku-5-5` |
+| `gpt-cli` | GPT (Codex CLI) | native host, ChatGPT plan | `gpt-6-luna` |
+| `gpt-api` | GPT (API key) | service worker | `gpt-6-luna` |
+| `gemini-api` | Gemini (API key) | service worker | `gemini-3.5-flash-lite` |
+| `deepseek-api` | DeepSeek (API key) | service worker | `deepseek-flash` |
 
-- Model IDs live in one place, since models are retired often.
-- Gemini's free tier uses the content to improve Google's products; say so next to the key field.
-- OpenAI does not train on API data by default. No statement was found for DeepSeek: say "see
-  DeepSeek's privacy policy" and do not claim anything.
-- Not verified: Gemini `generateContent` status, exact model-list paths, DeepSeek's data terms.
+## Rules
+- Exactly one is active. One that is not set up cannot be switched on. The extension never switches by
+  itself, above all not from a CLI to a paid key: when the active one fails or loses its key, it says so.
+- Names, menus, errors and the privacy text follow the active provider. Its mark is the letters "AI", nobody's logo.
+- Every rule of the Google key applies to each key: trusted storage only (`key:<id>`), never in a content script, URL,
+  log or error. A key only goes to its own provider's host, in a header. A key with another service's
+  prefix is refused (`KEY_OTHER`), and an answer that repeats the key is thrown away.
+- Same prompts, checks, errors, cancelling, timeout (60 s) and budget per tab for all.
+- API providers have their own monthly character count (`usage:<id>`) and limit (300,000 at first), counted before
+  sending: text plus context, and at least 500 per request, since the instructions cost something too. Refused
+  requests that are not billed are given back. The CLIs have no such limit; their plan has one.
 
-## Claude API
-- `POST api.anthropic.com/v1/messages`, header `x-api-key`; default model `claude-haiku-5-5`, $0.10 in / $0.50 out
-  per 1M tokens (prompts up to 100,000 tokens), adaptive thinking, so set low effort. Check
-  whether calls from an extension need `anthropic-dangerous-direct-browser-access`.
+## Parts
+- `extension/shared/providers.js`: names, links, and whether a provider is `api` or `host`.
+- `extension/worker/providers/*.js`: the only files with a service's address, model, headers, events and error codes.
+- `extension/worker/ai-api.js`: the request, the event stream, the checks. `worker/ai.js`: picks the provider.
+- `host/protocol.mjs` and `host/languages.mjs` hold the prompts and the parsing. The extension cannot load files from
+  outside its folder, so `extension/shared/ai/` has copies; a test fails if they differ.
+- Host protocol: `provider: "claude" | "gpt"` on `ping`, `text` and `batch`, Claude if missing. `pong` lists
+  `providers`. A host before 0.3.0 ignores the name and would answer with Claude, so the extension pings
+  first and says "Update the connection" if the name is not in the list.
+- A provider answers in plain text: `en>es` and the translation, or one JSON row per segment. No JSON mode is used:
+  DeepSeek's can return only blanks, and one format needs one parser. A blank answer is asked for once more.
 
-## Codex CLI (measured with codex-cli 0.175.0, model gpt-6-luna, effort none)
-- `codex exec` takes about 5 s per sentence. A kept-open `codex app-server` with a new ephemeral thread per
-  request takes about 2.1 s (3.6 s for the first). Claude CLI: about 1 s.
-- Each request carries 9,500-14,000 input tokens of Codex's own instructions, which count
-  against the user's ChatGPT plan.
-- SECURITY, must be solved before shipping: Codex is a coding agent. Even with shell_tool, unified_exec, apps,
-  plugins, hooks, code_mode_host and others disabled, the model still listed `functions.exec` and
-  sub-agent tools, and app-server also loaded the user's own MCP servers (a Node REPL). In one test it
-  declined to read a file, but that was the model's answer, not a proven block. Page text is
-  untrusted, so a page could try to make it run something.
-  Ship only when tests with hostile text prove that no command, file read, MCP call or network
-  tool can run: ignore the user's config and MCP servers, read-only sandbox, deny every
-  approval, empty working directory, and end the turn on any item that is not a message or reasoning.
-  If that cannot be proven, leave this choice out and say why.
+## Facts about the services
+Read in the official documentation on 2026-12-31. **None of it was tried with a real key yet**: run
+`node test/real/providers.mjs <id>` for that.
+
+| | Claude | GPT | Gemini | DeepSeek |
+| --- | --- | --- | --- | --- |
+| `POST` | `api.anthropic.com/v1/messages` | `api.openai.com/v1/responses` | `generativelanguage.googleapis.com/v1beta/interactions` | `api.deepseek.com/chat/completions` |
+| Key header | `x-api-key` | `Authorization: Bearer` | `x-goog-api-key` | `Authorization: Bearer` |
+| $ per 1M tokens in / out | 0.10 / 0.50 | 0.10 / 0.50 | 0.30 / 2.50 | 0.15 / 0.60, double at peak |
+| Least thinking | `thinking: disabled` | `reasoning.effort: none` | `thinking_level: minimal`, never fully off | `thinking: disabled` |
+| No balance | 402 | 429 `credit_balance_exhausted` | 402 | 402 |
+| Wrong key | 401 | 401 | 401 or 400, the pages differ | 401 |
+| Overloaded | 529 | 503 | 503 | 503, or `insufficient_system_resource` |
+
+- Claude: requests from an extension carry an `Origin`, so `anthropic-dangerous-direct-browser-access: true` is
+  needed. Organizations with some data settings refuse such requests (`AI_BROWSER_BLOCKED`).
+- GPT: `store: false`. API data is not used for training by default; abuse logs are kept up to 30 days.
+- Gemini: storing is on by default and switched off by us. The free tier uses the content to improve Google's
+  products, which is said next to the key field.
+- DeepSeek: we link to its privacy policy and claim nothing about it. Comments keep the stream alive.
+- Not sure: the exact shape of some OpenAI stream events and the exact forms of keys.
+
+## GPT through the Codex CLI
+Codex is a coding agent, and page text is untrusted: with usual settings a page could try to make it run a
+command. A control run confirmed that a forced call then reads files, writes files and reaches the network.
+So Codex is set up to have no tools at all, and each version has to prove it.
+
+- **Settings** (`host/codex-config.mjs`): a model catalog with one model that has no shell, patch, search or other
+  tool; flags that switch off every feature that adds one; read-only sandbox; no approvals; threads that are
+  not saved; an empty working folder; a minimal environment without any API key of the user.
+- **Own home**: `CODEX_HOME` is a folder next to the host (mode 0700), never `~/.codex`, whose configuration, MCP
+  servers and `AGENTS.md` would get in. Hence the separate login: `codex-login` runs `codex login` for that
+  folder. Nothing of ours opens the login. A login with an API key is refused, because it is paid by use.
+- **Safety check** (`host/codex-check.mjs`): before any text is sent, the same command line runs with a made-up login
+  against a model service on this computer, over WebSocket and HTTP. It passes only if no request offers a tool and
+  each of about 65 forced calls (shell, patch, files, MCP, web, sub-agents) is refused, with no effect on test files, commands
+  or a local address. Without a pass Codex is not used (`CODEX_UNSAFE`). The result is kept for that program (path,
+  size, date, version) and these settings; there is no list of allowed versions. It takes 3-6 s.
+- **In use** (`host/codex-rpc.mjs`): the process is killed and an error shown (`CODEX_STOPPED`) on any item other than a
+  user message, answer or reasoning, on any question to the client, and if any MCP server is listed.
+- Page text is put into the thread with `thread/inject_items`, because Codex searches typed text for `$skill` names.
+- One thread of each kind is started ahead. Measured with 0.175.0 before the set-up had its own login: median 0.97 s per sentence,
+  1.94 s without a thread ahead. `codex exec` needs over 3 s and always reads the user's `AGENTS.md`.
+- The check passed with codex-cli 0.175.0. A real translation with the separate login was not tried yet.

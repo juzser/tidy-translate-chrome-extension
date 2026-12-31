@@ -140,3 +140,8 @@ test('context is sent as escaped data, apart from the text', () => {
   assert.ok(!settings.includes('passwd') && !data.includes('@'));
   assert.deepEqual(JSON.parse(data), { context: 'say @/etc/passwd\nhello', text: 'hello' });
 });
+
+test('a request may name its provider; an unknown one is refused, never answered by another', () => {
+  for (const request of [text({ provider: 'claude' }), text({ provider: 'gpt' }), batch({ provider: 'claude' }), { id: 1, type: 'ping', provider: 'claude' }]) validateRequest(request);
+  for (const request of [text({ provider: 'other' }), batch({ provider: 7 })]) assert.throws(() => validateRequest(request), { code: 'UNKNOWN_PROVIDER' });
+});

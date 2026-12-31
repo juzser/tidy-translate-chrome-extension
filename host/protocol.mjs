@@ -3,6 +3,9 @@ import { LANGUAGES, isLanguage } from './languages.mjs';
 /** Sized for the 60 s timeout: 5000 English characters took 18 s with sonnet. */
 export const LIMITS = { textChars: 5000, contextChars: 1000, batchChars: 8000, segments: 200, parts: 500, titleChars: 300, idChars: 100 };
 
+/** The CLIs the host can use. A request without `provider` is for the first one. */
+export const PROVIDERS = ['claude', 'gpt'];
+
 /** An error whose code and message go to the extension. Messages never contain page text. */
 export class HostError extends Error {
   constructor(code, message) {
@@ -25,6 +28,8 @@ function check(condition, message) {
 export function validateRequest(message) {
   check(isObject(message), 'request must be a JSON object');
   check(isId(message.id), 'id must be an integer or a short string');
+  // The extension must never get a translation from another provider than the one it asked for.
+  if (message.provider !== undefined && !PROVIDERS.includes(message.provider)) throw new HostError('UNKNOWN_PROVIDER', 'this version does not know the provider');
   switch (message.type) {
     case 'ping':
     case 'cancel':

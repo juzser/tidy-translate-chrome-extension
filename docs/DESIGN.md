@@ -28,7 +28,7 @@ Framing: 32-bit native-endian length + UTF-8 JSON on stdin/stdout. Host -> Chrom
 must stay below 1 MB. Logs only to stderr, never page text.
 
 Requests (extension -> host):
-- `{id, type:"ping"}`
+- `{id, type:"ping"}`   (`ping`, `text` and `batch` take an optional `provider`, see `docs/PROVIDERS.md`)
 - `{id, type:"text", text, primary, secondary, target?, source?, context?}`   target forces the
   direction; source (same language list) forces the source language and is returned as
   `detected`; context is the surrounding text (string, at most 1000 characters), untrusted,
@@ -199,4 +199,18 @@ one of the two configured, and say clearly what is missing.
 - The request says `automatic: true`. The service worker answers `skipped`, without starting the host, when
   the setting is off or the connection is known to be missing (`needsSetup`). A press of the user always tries.
 - "Translate selection with Claude" in the menu still asks only Claude. Pages and paragraphs are unchanged.
-- In `content/bubble.js` the engine is the constant `AI`; another provider can take that place.
+
+## Version 0.3.0
+- **One AI provider of six** replaces "Claude" everywhere above; see `docs/PROVIDERS.md`. The engine is called `ai` between
+  the content scripts and the service worker; only the worker knows which provider it is. The setting `autoClaude` became
+  `autoAi` and its old value is still read. After a change of provider, pages forget the AI's earlier answers.
+- **Language picker** (`content/picker.js`, for the popover and the options page): a button that opens a list with a search
+  field. It finds English names, own names and codes, without case and accents. Names that start with the text come
+  first, and the exact code before them. Without text: detect, primary and secondary, up to three languages chosen lately (codes only, in the
+  trusted storage), then all. The list has a fixed height, so nothing jumps while typing.
+- **Keys typed in the bubble** must not reach the page. `content/keys.js` runs at `document_start`, so its listeners are
+  the first on `window`; it stops key, input, composition and focus events whose target is our host and hands
+  trusted ones to the bubble. Stopping focus events keeps a page's focus trap from taking the field away.
+- **The selection of the page** cannot stay while a text field has the focus: Chrome has one selection, and putting it
+  back ends typing. So it is remembered, put back when the list closes, and the focus then goes to the button, which does not
+  disturb it. The bubble stays open meanwhile.

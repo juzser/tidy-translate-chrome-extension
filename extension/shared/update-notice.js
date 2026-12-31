@@ -10,7 +10,7 @@ const element = (tag, properties = {}, ...children) => {
 };
 
 /** `isOpen`: whether the steps are shown at once. */
-export function showUpdateNotice(box, { update, hostState }, t, { isOpen, onDismiss }) {
+export function showUpdateNotice(box, { update, providers }, t, { isOpen, onDismiss }) {
   if (box.dataset.version === (update?.version ?? '') && box.childElementCount > 0 === Boolean(update)) return; // keeps the steps open while the popup refreshes
   box.dataset.version = update?.version ?? '';
   box.hidden = !update;
@@ -21,7 +21,7 @@ export function showUpdateNotice(box, { update, hostState }, t, { isOpen, onDism
     element('li', { textContent: t('updateReplace') }),
     element('li', { textContent: t('updateReload') }),
   ];
-  if (['OK', 'HOST_OUTDATED'].includes(hostState)) steps.push(element('li', {}, t('updateClaude'), element('code', { textContent: connectCommand(update.version) })));
+  if (providers.some(({ hostState }) => ['OK', 'HOST_OUTDATED'].includes(hostState))) steps.push(element('li', {}, t('updateCli'), element('code', { textContent: connectCommand(update.version) })));
   box.replaceChildren(
     element('strong', { textContent: t('updateAvailable', update.version) }),
     element('div', { className: 'update-links' },

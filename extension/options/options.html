@@ -7,6 +7,7 @@
   <link rel="icon" href="../icons/32.png">
   <link rel="stylesheet" href="../shared/ui.css">
   <link rel="stylesheet" href="options.css">
+  <script src="../content/picker.js" defer></script>
   <script type="module" src="options.js"></script>
 </head>
 <body>
@@ -63,8 +64,8 @@
         <section id="languages">
           <h2 data-i18n="languagesTitle"></h2>
           <p data-i18n="languagesIntro"></p>
-          <label class="setting"><span data-i18n="primaryLabel"></span><select id="primary"></select></label>
-          <label class="setting"><span data-i18n="secondaryLabel"></span><select id="secondary"></select></label>
+          <div class="setting"><span data-i18n="primaryLabel"></span><span id="primary"></span></div>
+          <div class="setting"><span data-i18n="secondaryLabel"></span><span id="secondary"></span></div>
         </section>
 
         <section id="appearance">
@@ -79,21 +80,6 @@
           <dl id="shortcuts"></dl>
           <div class="row"><button id="shortcuts-change" type="button" data-i18n="shortcutsChange"></button></div>
         </section>
-      </div>
-      <div class="column">
-        <section id="claude">
-          <h2 data-i18n="claudeTitle"></h2>
-          <p data-i18n="claudeIntro"></p>
-          <ol>
-            <li><span data-i18n="claudeStep1"></span> <a href="https://code.claude.com" target="_blank" rel="noreferrer" data-i18n="linkClaude"></a></li>
-            <li><span data-i18n="claudeStep2"></span>
-              <div class="command"><code id="command"></code><button id="command-copy" type="button" data-i18n="copy"></button></div></li>
-            <li data-i18n="claudeStep3"></li>
-          </ol>
-          <div class="row"><button id="host-check" type="button" data-i18n="claudeCheck"></button><p id="host-result" class="result" role="status"></p></div>
-          <label class="setting"><span><span data-i18n="autoClaudeLabel"></span><small data-i18n="autoClaudeHint"></small></span><input id="autoClaude" class="switch" type="checkbox" role="switch" aria-describedby="auto-note"></label>
-          <p id="auto-note" class="result" role="status"></p>
-        </section>
 
         <section id="updates">
           <h2 data-i18n="updatesTitle"></h2>
@@ -103,7 +89,16 @@
 
         <section id="privacy">
           <h2 data-i18n="privacyTitle"></h2>
-          <p data-i18n="privacyText"></p>
+          <p id="privacy-text"></p>
+        </section>
+      </div>
+      <div class="column">
+        <section id="ai">
+          <h2 data-i18n="aiTitle"></h2>
+          <p data-i18n="aiIntro"></p>
+          <div id="providers"></div>
+          <label class="setting"><span><span data-i18n="autoAiLabel"></span><small data-i18n="autoAiHint"></small></span><input id="autoAi" class="switch" type="checkbox" role="switch" aria-describedby="auto-note"></label>
+          <p id="auto-note" class="result" role="status"></p>
         </section>
       </div>
     </div>

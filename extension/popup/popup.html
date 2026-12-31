@@ -33,13 +33,14 @@
   </section>
 
   <section class="usage">
-    <div class="line"><span data-i18n="usageTitle"></span><span id="usage" class="numbers"></span></div>
+    <div class="line"><span data-i18n="usageShort"></span><span id="usage" class="numbers"></span></div>
     <div id="meter" class="meter"><div></div></div>
   </section>
 
   <section class="engines">
     <div class="line"><span>Google</span><span id="google" class="state"></span></div>
-    <div class="line"><span>Claude</span><button id="claude" class="state" type="button"></button></div>
+    <div class="line"><span id="ai-name"></span><button id="ai" class="state" type="button"></button></div>
+    <div id="ai-usage" class="line" hidden><span data-i18n="usageShort"></span><span id="ai-chars" class="numbers"></span></div>
     <label class="line"><span data-i18n="showIconLabel"></span><input id="show-icon" class="switch" type="checkbox" role="switch"></label>
   </section>
 </body>

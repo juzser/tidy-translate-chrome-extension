@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Removes what install.mjs wrote.
 // Usage: node host/uninstall.mjs [--user-data-dir <dir>]
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, rmSync, rmdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { codexPaths } from './codex.mjs';
 import { HOST_NAME, RUNTIME_FILES, installPaths, isMain } from './paths.mjs';
 
 /** Only empty directories are removed, so nothing unknown is deleted. Returns whether it is gone. */
@@ -26,6 +28,25 @@ export function removeApp(app) {
   removeIfEmpty(app);
 }
 
+/**
+ * Logs Codex out of the folder it had for this extension and removes our own files. What Codex itself wrote
+ * there stays: it is not ours. Returns whether anything is left.
+ */
+function removeCodex(dir) {
+  if (!existsSync(dir)) return true;
+  const { home, user, cwd, catalog, where, checked } = codexPaths(dir);
+  try {
+    const { path } = JSON.parse(readFileSync(where, 'utf8'));
+    if (existsSync(home) && readdirSync(home).length > 0) {
+      const { status } = spawnSync(path, ['logout'], { env: { HOME: user, PATH: '/usr/bin:/bin', CODEX_HOME: home }, stdio: 'ignore', timeout: 20_000 });
+      console.log(status === 0 ? 'Logged Codex out of the folder this extension used. Your own Codex login is unchanged.' : 'Codex could not be logged out of the folder this extension used.');
+    }
+  } catch { /* never set up */ }
+  for (const file of [catalog, where, checked]) rmSync(file, { force: true });
+  [cwd, user, home].forEach(removeIfEmpty);
+  return removeIfEmpty(dir);
+}
+
 export function uninstall(args) {
   const { values } = parseArgs({ args, options: { 'user-data-dir': { type: 'string' } } });
   const paths = installPaths(values['user-data-dir']);
@@ -37,8 +58,9 @@ export function uninstall(args) {
   rmSync(paths.wrapper, { force: true });
   removeApp(paths.app);
   removeIfEmpty(paths.workDir);
+  if (!removeCodex(paths.codex)) console.log(`Files that Codex wrote for itself were left in ${paths.codex}. You can delete that folder.`);
   const isGone = removeIfEmpty(paths.dir);
-  console.log(!found ? 'Nothing to remove' : isGone ? 'Removed the connection to Claude.' : `Removed the connection to Claude. Other files were left in ${paths.dir}`);
+  console.log(!found ? 'Nothing to remove' : isGone ? 'Removed the connection.' : `Removed the connection. Other files were left in ${paths.dir}`);
 }
 
 if (isMain(import.meta.url)) {

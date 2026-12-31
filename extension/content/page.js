@@ -4,8 +4,8 @@
   const { CTE } = globalThis;
   if (CTE.isComplete) return;
 
-  // Google limits the number of calls, so it gets batches that just fit in one call; Claude is slow, so it gets small ones.
-  const BATCH = { google: { chars: 4500, segments: 100, parallel: 2 }, claude: { chars: 1000, segments: 60, parallel: 2 } };
+  // Google limits the number of calls, so it gets batches that just fit in one call; an AI is slow, so it gets small ones.
+  const BATCH = { google: { chars: 4500, segments: 100, parallel: 2 }, ai: { chars: 1000, segments: 60, parallel: 2 } };
   const SCAN_SLICE_MS = 10;
   const SETTLE_MS = 80;
   const TICKER_MS = 5000;
@@ -420,7 +420,7 @@
     }
   }
 
-  const BATCH_ERRORS = new Set(['BAD_REQUEST', 'BAD_OUTPUT', 'INTERNAL', 'CLAUDE_BAD_REQUEST', 'CLAUDE_BAD_OUTPUT', 'CLAUDE_TIMEOUT', 'CLAUDE_INTERNAL']);
+  const BATCH_ERRORS = new Set(['BAD_REQUEST', 'BAD_OUTPUT', 'INTERNAL', 'AI_BAD_REQUEST', 'AI_BAD_OUTPUT', 'AI_REFUSED', 'AI_TIMEOUT', 'CLI_FAILED']);
 
   async function send(batch) {
     const { generation, target } = state;
@@ -751,5 +751,8 @@
     paused: Date.now() < resumeAt, changed: changed.size,
   });
 
-  CTE.page = { start, resume, restore, translateParagraph, status };
+  /** Another provider was chosen: what the one before answered is not used again. The page keeps what it shows. */
+  const forgetAi = () => { for (const key of memo.keys()) if (key.startsWith('ai\n')) memo.delete(key); };
+
+  CTE.page = { forgetAi, start, resume, restore, translateParagraph, status };
 })();

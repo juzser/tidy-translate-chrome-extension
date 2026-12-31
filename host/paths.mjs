@@ -22,13 +22,14 @@ function defaultUserDataDir() {
 }
 
 /** The modules the host needs to run. The installer copies them, so nothing depends on where it was started from. */
-export const RUNTIME_FILES = ['main.mjs', 'server.mjs', 'claude.mjs', 'framing.mjs', 'languages.mjs', 'protocol.mjs'];
+export const RUNTIME_FILES = ['main.mjs', 'server.mjs', 'claude.mjs', 'framing.mjs', 'languages.mjs', 'protocol.mjs',
+  'codex.mjs', 'codex-config.mjs', 'codex-rpc.mjs', 'codex-check.mjs', 'codex-mock.mjs'];
 
 /** Everything the installer creates. Chrome reads `<user data dir>/NativeMessagingHosts/*.json`. */
 export function installPaths(userDataDir = defaultUserDataDir()) {
   const hosts = join(resolve(userDataDir), 'NativeMessagingHosts');
   const dir = join(hosts, HOST_NAME);
-  return { manifest: join(hosts, `${HOST_NAME}.json`), dir, wrapper: join(dir, 'run.sh'), workDir: join(dir, 'work'), app: join(dir, 'app') };
+  return { manifest: join(hosts, `${HOST_NAME}.json`), dir, wrapper: join(dir, 'run.sh'), workDir: join(dir, 'work'), app: join(dir, 'app'), codex: join(dir, 'codex') };
 }
 
 /** Whether a module is the script Node was started with, also through a link. */

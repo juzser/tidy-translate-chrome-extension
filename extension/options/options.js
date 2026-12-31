@@ -1,14 +1,36 @@
-import { ask, formatNumber, localize, nameOf, setTheme, showMeter } from '../shared/ui.js';
-import { connectCommand, showUpdateNotice } from '../shared/update-notice.js';
+import { providerOf } from '../shared/providers.js';
+import { ask, formatNumber, localize, setTheme, showMeter } from '../shared/ui.js';
+import { showUpdateNotice } from '../shared/update-notice.js';
+import { createProviders, say } from './providers.js';
 
 const $ = (id) => document.getElementById(id);
 const FREE_CHARS = 500_000;
 
 let state = await ask({ type: 'state' });
 const t = localize();
+const { LanguagePicker, pickerStyle } = globalThis.CTE; // from content/picker.js, which the popover uses too
+const sheet = new CSSStyleSheet();
+sheet.replaceSync(pickerStyle);
+document.adoptedStyleSheets = [sheet];
+
+const providers = createProviders(document.getElementById('providers'), t, { save, refresh });
+const activeProvider = () => providerOf(state.settings.aiProvider);
+
+const pickers = Object.fromEntries(['primary', 'secondary'].map((id) => {
+  const picker = new LanguagePicker({
+    t, name: id, label: t(`${id}Label`), scope: document,
+    onChoose: async (code) => {
+      await ask({ type: 'language-chosen', code });
+      await save({ [id]: code });
+    },
+  });
+  $(id).replaceWith(picker.element);
+  picker.element.id = id;
+  return [id, picker];
+}));
 
 async function render() {
-  const { settings, keyEnd, usage, languages, hostState } = state;
+  const { settings, keyEnd, usage, languages, recent } = state;
   setTheme(settings.theme);
   document.title = `${t('appName')} – ${t('optionsTitle')}`;
 
@@ -18,9 +40,8 @@ async function render() {
   $('key-current').textContent = keyEnd ? t('keySaved', `…${keyEnd}`) : '';
   $('key-test').disabled = $('key-delete').disabled = !keyEnd;
 
-  const sorted = [...languages].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
-  for (const id of ['primary', 'secondary']) $(id).replaceChildren(...sorted.map((code) => new Option(nameOf(code), code)));
-  for (const id of ['primary', 'secondary', 'theme']) $(id).value = settings[id];
+  for (const [id, picker] of Object.entries(pickers)) picker.update({ value: settings[id], languages, usual: [settings.primary, settings.secondary, ...recent] });
+  $('theme').value = settings.theme;
   $('showIcon').checked = settings.showIcon;
   $('monthlyLimit').value = settings.monthlyLimit;
   $('usage').textContent = t('usageValue', formatNumber(usage.chars), formatNumber(settings.monthlyLimit));
@@ -30,21 +51,18 @@ async function render() {
   $('version').textContent = t('versionNow', chrome.runtime.getManifest().version);
   $('checkUpdates').checked = settings.checkUpdates;
   showUpdateNotice($('update'), state, t, { isOpen: true, onDismiss: refresh });
-  $('command').textContent = connectCommand(chrome.runtime.getManifest().version);
-  $('autoClaude').checked = settings.autoClaude;
-  showAutoNote();
-  if (hostState) showHost(hostState);
+  providers.update(state);
+  const { name, title, company } = activeProvider();
+  $('autoAi').checked = settings.autoAi;
+  const { isSetUp } = state.providers.find(({ id }) => id === settings.aiProvider);
+  say($('auto-note'), settings.autoAi && !isSetUp ? t('autoAiNote', title) : '');
+  $('privacy-text').textContent = t('privacyText', name, company);
   await showShortcuts();
 }
 
 async function refresh() {
   state = await ask({ type: 'state' });
   await render();
-}
-
-function say(element, text, kind = '') {
-  element.textContent = text;
-  element.className = `result ${kind}`;
 }
 
 let toastTimer;
@@ -97,7 +115,7 @@ $('key-delete').addEventListener('click', async () => {
 
 // ---- Settings ----
 
-for (const id of ['primary', 'secondary', 'theme']) $(id).addEventListener('change', () => save({ [id]: $(id).value }));
+$('theme').addEventListener('change', () => save({ theme: $('theme').value }));
 $('showIcon').addEventListener('change', () => save({ showIcon: $('showIcon').checked }));
 $('monthlyLimit').addEventListener('change', () => {
   const { valueAsNumber } = $('monthlyLimit');
@@ -105,33 +123,12 @@ $('monthlyLimit').addEventListener('change', () => {
   else say($('limit-note'), t('limitInvalid'), 'bad');
 });
 
-// ---- Claude, shortcuts, updates ----
+// ---- AI, shortcuts, updates ----
 
-function showHost(code) {
-  if (code === 'OK') say($('host-result'), t('claudeWorks'), 'good');
-  else say($('host-result'), t(`error_${code}`), 'bad');
-}
-
-const showAutoNote = () => say($('auto-note'), [null, 'HOST_MISSING', 'HOST_FORBIDDEN', 'CLAUDE_NOT_FOUND'].includes(state.hostState) ? t('autoClaudeNote') : '');
-
-async function checkHost() {
-  $('host-check').disabled = true;
-  say($('host-result'), t('claudeChecking'));
-  state.hostState = await ask({ type: 'host-check' }).catch(({ code }) => code);
-  showHost(state.hostState);
-  showAutoNote();
-  $('host-check').disabled = false;
-}
-$('host-check').addEventListener('click', checkHost);
-$('autoClaude').addEventListener('change', async () => {
-  const autoClaude = $('autoClaude').checked;
-  await save({ autoClaude });
-  if (autoClaude) await checkHost();
-});
-$('command-copy').addEventListener('click', async () => {
-  await navigator.clipboard.writeText($('command').textContent);
-  $('command-copy').textContent = t('copied');
-  setTimeout(() => { $('command-copy').textContent = t('copy'); }, 1500);
+$('autoAi').addEventListener('change', async () => {
+  const autoAi = $('autoAi').checked;
+  await save({ autoAi });
+  if (autoAi) await providers.check(state.settings.aiProvider);
 });
 
 const COMMANDS = { 'translate-selection': () => t('commandSelection'), 'translate-page': () => t('commandPage') };
@@ -169,4 +166,5 @@ $('update-check').addEventListener('click', async () => {
 
 await render();
 if (location.hash === '#key' && !state.keyEnd) $('key-input').focus();
+providers.open(state.settings.aiProvider);
 if (location.hash) $(location.hash.slice(1))?.scrollIntoView({ block: 'start' });

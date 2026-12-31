@@ -102,7 +102,7 @@ export class Cooldown {
 }
 
 /** Characters sent for one tab since its user last asked for something. */
-export const PAGE_BUDGET = { google: 60_000, claude: 30_000 };
+export const PAGE_BUDGET = { google: 60_000, ai: 30_000 };
 
 /**
  * Stops page translation when a page keeps producing new text by itself. Counts all frames of
@@ -120,7 +120,7 @@ export class Budget {
 
   async #load(tabId) {
     const name = `budget:${tabId}`;
-    return (await this.#storage.get(name))[name] ?? { google: 0, claude: 0, paused: false };
+    return { google: 0, ai: 0, paused: false, ...(await this.#storage.get(name))[name] };
   }
 
   #save(tabId, state) {

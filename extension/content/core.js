@@ -114,7 +114,7 @@
 
   /** How long to wait before asking again, or null when the user has to act first. */
   CTE.retryDelay = ({ code, retryAfterMs }, attempt) => {
-    const temporary = ['RATE_LIMITED', 'NETWORK', 'TIMEOUT', 'SERVICE', 'DISCONNECTED', 'HOST_STOPPED'].includes(code);
+    const temporary = ['RATE_LIMITED', 'NETWORK', 'TIMEOUT', 'SERVICE', 'DISCONNECTED', 'HOST_STOPPED', 'AI_RATE_LIMITED', 'AI_NETWORK', 'AI_SERVICE'].includes(code);
     // Google's limit on bursts clears by itself, so that is worth waiting for much longer.
     if (!temporary || attempt >= (code === 'RATE_LIMITED' ? 10 : 4)) return null;
     return (retryAfterMs ?? 2000 * 2 ** attempt) + 250;

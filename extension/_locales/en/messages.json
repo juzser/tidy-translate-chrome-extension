@@ -6,7 +6,7 @@
     "message": "Translate selected text and whole web pages in place, with automatic language detection."
   },
   "commandSelection": {
-    "message": "Translate selection (press again to use Claude)"
+    "message": "Translate selection (press again to use AI)"
   },
   "commandPage": {
     "message": "Translate page or show original"
@@ -14,14 +14,14 @@
   "menu_selection": {
     "message": "Translate selection"
   },
-  "menu_selectionClaude": {
-    "message": "Translate selection with Claude"
+  "menu_selectionAi": {
+    "message": "Translate selection with $1"
   },
   "menu_page": {
     "message": "Translate page / Show original"
   },
-  "menu_paragraphClaude": {
-    "message": "Retranslate paragraph with Claude"
+  "menu_paragraphAi": {
+    "message": "Retranslate paragraph with $1"
   },
   "bubble": {
     "message": "Translation"
@@ -38,8 +38,8 @@
   "original": {
     "message": "Original"
   },
-  "fromClaude": {
-    "message": "Translated by Claude"
+  "fromAi": {
+    "message": "Translated by $1"
   },
   "sourceLabel": {
     "message": "Source language"
@@ -62,8 +62,8 @@
   "retry": {
     "message": "Try again"
   },
-  "withClaude": {
-    "message": "Translate with Claude"
+  "withAi": {
+    "message": "Translate with $1"
   },
   "withGoogle": {
     "message": "Show Google translation"
@@ -71,8 +71,8 @@
   "translating": {
     "message": "Translating…"
   },
-  "claudeWorking": {
-    "message": "Claude is translating…"
+  "aiWorking": {
+    "message": "$1 is translating…"
   },
   "waitingSeconds": {
     "message": "Google's rate limit reached. Retrying in $1 s"
@@ -92,8 +92,8 @@
   "showOriginal": {
     "message": "Show original"
   },
-  "redoClaude": {
-    "message": "Retranslate with Claude"
+  "redoAi": {
+    "message": "Retranslate with $1"
   },
   "redoGoogle": {
     "message": "Retranslate with Google"
@@ -127,6 +127,9 @@
   },
   "usageTitle": {
     "message": "Characters sent this month"
+  },
+  "usageShort": {
+    "message": "Characters this month"
   },
   "usageValue": {
     "message": "$1 / $2"
@@ -251,20 +254,20 @@
   "limitInvalid": {
     "message": "Enter a whole number, 0 or higher."
   },
-  "claudeTitle": {
-    "message": "Claude"
+  "aiTitle": {
+    "message": "AI translation"
   },
-  "claudeIntro": {
-    "message": "Optional. This connects the extension to the Claude CLI already on your computer. It does not install Claude itself. Claude runs only when you ask for it, unless you turn on automatic translation below."
+  "aiIntro": {
+    "message": "Optional. Choose one service for translations that Google does not get right. It runs only when you ask for it, unless you turn on automatic translation below. The extension never switches to another service by itself."
   },
-  "claudeCheck": {
+  "cliCheck": {
     "message": "Check connection"
   },
-  "claudeChecking": {
+  "cliChecking": {
     "message": "Checking…"
   },
-  "claudeWorks": {
-    "message": "Connected to the Claude CLI."
+  "cliWorks": {
+    "message": "Connected to $1."
   },
   "shortcutsTitle": {
     "message": "Keyboard shortcuts"
@@ -279,7 +282,7 @@
     "message": "Privacy"
   },
   "privacyText": {
-    "message": "Nothing is sent until you ask for a translation. The text you translate goes to Google. If you choose Claude, or turn on automatic translation with Claude, it also goes to Anthropic, along with the text around a selection or the title of the page. Translations are not stored. If the update check is on, the extension asks GitHub every 5 days for the latest version number, without any information about you or the pages you visit."
+    "message": "Nothing is sent until you ask for a translation. The text you translate goes to Google. If you translate with AI, or turn on automatic translation with AI, it also goes to the service you chose, now $1 from $2, along with the text around a selection or the title of the page. Translations are not stored. If the update check is on, the extension asks GitHub every 5 days for the latest version number, without any information about you or the pages you visit."
   },
   "saved": {
     "message": "Saved"
@@ -399,64 +402,34 @@
     "message": "The extension was updated. Reload the page to continue."
   },
   "short_HOST_MISSING": {
-    "message": "Claude is not set up"
+    "message": "$1 is not set up"
   },
   "error_HOST_MISSING": {
-    "message": "The Claude connection is not installed on this computer. Follow the steps under Claude in Settings."
+    "message": "The connection to the CLI for $1 is not installed on this computer. Follow the steps under AI translation in Settings."
   },
   "short_HOST_FORBIDDEN": {
-    "message": "Reinstall the Claude connection"
+    "message": "Reinstall the connection to $1"
   },
   "error_HOST_FORBIDDEN": {
-    "message": "The Claude connection was installed for a different extension. Install it again."
+    "message": "The connection to the CLI for $1 was installed for a different extension. Install it again."
   },
   "short_HOST_STOPPED": {
-    "message": "Claude connection stopped"
+    "message": "Connection to $1 stopped"
   },
   "error_HOST_STOPPED": {
-    "message": "The Claude connection stopped unexpectedly. Try again, or reinstall it."
+    "message": "The connection to the CLI for $1 stopped unexpectedly. Try again, or reinstall it."
   },
   "short_CLAUDE_NOT_FOUND": {
     "message": "Claude CLI not found"
   },
   "error_CLAUDE_NOT_FOUND": {
-    "message": "The Claude CLI was not found. Install it, then reinstall the Claude connection."
+    "message": "The Claude CLI was not found. Install it, then run the command under AI translation in Settings again."
   },
   "short_CLAUDE_NOT_LOGGED_IN": {
     "message": "Claude CLI not logged in"
   },
   "error_CLAUDE_NOT_LOGGED_IN": {
     "message": "The Claude CLI is not logged in. Open Terminal, run “claude” and log in."
-  },
-  "short_CLAUDE_RATE_LIMITED": {
-    "message": "Claude usage limit reached"
-  },
-  "error_CLAUDE_RATE_LIMITED": {
-    "message": "You have reached your Claude usage limit, or the service is busy. Try again later."
-  },
-  "short_CLAUDE_TIMEOUT": {
-    "message": "Claude took too long"
-  },
-  "error_CLAUDE_TIMEOUT": {
-    "message": "Claude took too long to respond. Try again."
-  },
-  "short_CLAUDE_BAD_OUTPUT": {
-    "message": "Could not use Claude's answer"
-  },
-  "error_CLAUDE_BAD_OUTPUT": {
-    "message": "Claude's answer was not in the expected format. Try again."
-  },
-  "short_CLAUDE_BAD_REQUEST": {
-    "message": "Claude cannot translate this"
-  },
-  "error_CLAUDE_BAD_REQUEST": {
-    "message": "The Claude connection did not accept this text."
-  },
-  "short_CLAUDE_INTERNAL": {
-    "message": "Claude ran into an error"
-  },
-  "error_CLAUDE_INTERNAL": {
-    "message": "The Claude CLI ran into an error. Try again."
   },
   "continuePage": {
     "message": "Continue translating"
@@ -471,7 +444,7 @@
     "message": "The key cannot be kept private"
   },
   "error_STORAGE_UNSAFE": {
-    "message": "Chrome could not restrict access to the extension's storage, so your Google key will not be saved or used. Restart Chrome and try again."
+    "message": "Chrome could not restrict access to the extension's storage, so your API keys will not be saved or used. Restart Chrome and try again."
   },
   "claudeStep1": {
     "message": "Install Claude Code and log in to it. You also need Node 22 or later, on macOS or Linux."
@@ -479,20 +452,20 @@
   "linkClaude": {
     "message": "Get Claude Code"
   },
-  "claudeStep2": {
+  "cliStepConnect": {
     "message": "Open Terminal, paste this command and press Enter. Any folder will do."
   },
-  "claudeStep3": {
+  "cliStepCheck": {
     "message": "Come back here and click “Check connection”."
   },
   "engineOutdated": {
     "message": "Needs an update"
   },
   "short_HOST_OUTDATED": {
-    "message": "Update the Claude connection"
+    "message": "Update the connection to $1"
   },
   "error_HOST_OUTDATED": {
-    "message": "The Claude connection is an older version. Run the command under Claude in Settings again to update it."
+    "message": "The connection to the CLI for $1 is an older version. Run the command under AI translation in Settings again to update it."
   },
   "updatesTitle": {
     "message": "Updates"
@@ -533,11 +506,11 @@
   "updateReload": {
     "message": "Open chrome://extensions and click the reload button on Tidy Translate."
   },
-  "updateClaude": {
-    "message": "To update the Claude connection, run this in Terminal:"
+  "updateCli": {
+    "message": "To update the connection to the Claude CLI or the Codex CLI, run this in Terminal:"
   },
   "updateKeeps": {
-    "message": "Your settings and your key are kept."
+    "message": "Your settings and your keys are kept."
   },
   "short_UPDATE_OFFLINE": {
     "message": "Could not reach GitHub"
@@ -557,19 +530,196 @@
   "error_UPDATE_FAILED": {
     "message": "Could not check for updates. Try again later."
   },
-  "autoClaudeLabel": {
-    "message": "Translate with Claude automatically"
+  "autoAiLabel": {
+    "message": "Translate with AI automatically"
   },
-  "autoClaudeHint": {
-    "message": "Google's translation appears first, then Claude's replaces it. Every selection you translate then uses your Claude quota. Whole pages are not affected."
+  "autoAiHint": {
+    "message": "Google's translation appears first, then the AI's replaces it. Every selection you translate then uses your plan or your API key. Whole pages are not affected."
   },
-  "autoClaudeNote": {
-    "message": "Connect Claude first, with the steps above. Until then, only Google is used."
+  "autoAiNote": {
+    "message": "$1 is not set up yet. Until then, only Google is used."
   },
   "aiFailed": {
-    "message": "Claude's version is missing: $1. Click to try again."
+    "message": "$1's version is missing: $2. Click to try again."
   },
   "aiRetry": {
-    "message": "Try Claude again"
+    "message": "Try $1 again"
+  },
+  "hintClaudeCli": {
+    "message": "Uses your Claude plan through the Claude CLI on this computer."
+  },
+  "hintCodexCli": {
+    "message": "Uses your ChatGPT plan through the Codex CLI on this computer. Needs Codex and one separate login."
+  },
+  "hintApi": {
+    "message": "Paid by use, with your own API key from $1."
+  },
+  "useProvider": {
+    "message": "Use $1"
+  },
+  "providerNotSetUp": {
+    "message": "Not set up"
+  },
+  "codexStep1": {
+    "message": "Install the Codex CLI. You also need Node 22 or later, on macOS or Linux."
+  },
+  "linkCodex": {
+    "message": "Get the Codex CLI"
+  },
+  "codexStepLogin": {
+    "message": "Log in with ChatGPT once for this extension. It keeps its own login, so your usual Codex login and settings are not used or changed."
+  },
+  "codexNote": {
+    "message": "The first check of a Codex version takes a few seconds. It tests on this computer that Codex cannot run commands or read files. A version that fails is not used."
+  },
+  "aiKeyIntro": {
+    "message": "Your key is stored only on this computer and sent only to $1. Its use is billed to your account there."
+  },
+  "aiKeyLabel": {
+    "message": "API key for $1"
+  },
+  "aiKeySaved": {
+    "message": "Saved. Click “Test key” to try it, then switch $1 on."
+  },
+  "geminiNote": {
+    "message": "With Google's free tier, your text may be used to improve Google's products. With billing turned on, it is not."
+  },
+  "linkPolicy": {
+    "message": "Privacy policy of $1"
+  },
+  "aiLimitIntro": {
+    "message": "Nothing more is sent when the limit is reached. Each request counts as at least $1 characters, because the instructions sent with it cost something too."
+  },
+  "languageSearch": {
+    "message": "Search languages"
+  },
+  "languageNone": {
+    "message": "No language found"
+  },
+  "short_CODEX_NOT_FOUND": {
+    "message": "Codex CLI not found"
+  },
+  "error_CODEX_NOT_FOUND": {
+    "message": "The Codex CLI was not found. Install it, then run the command under AI translation in Settings again."
+  },
+  "short_CODEX_NOT_LOGGED_IN": {
+    "message": "Codex CLI not logged in"
+  },
+  "error_CODEX_NOT_LOGGED_IN": {
+    "message": "The Codex CLI is not logged in with ChatGPT for this extension. Run the login command under AI translation in Settings."
+  },
+  "short_CODEX_UNSAFE": {
+    "message": "This Codex version is not used"
+  },
+  "error_CODEX_UNSAFE": {
+    "message": "This Codex version has not passed the safety check, so nothing is sent to it. Update the Codex CLI and check the connection again, or choose another service."
+  },
+  "short_CODEX_STOPPED": {
+    "message": "Codex was stopped"
+  },
+  "error_CODEX_STOPPED": {
+    "message": "Codex tried to do something other than translate, so it was stopped. Try again, or choose another service."
+  },
+  "short_CLI_LIMIT": {
+    "message": "$1 usage limit reached"
+  },
+  "error_CLI_LIMIT": {
+    "message": "You have reached the usage limit of your plan for $1, or the service is busy. Try again later."
+  },
+  "short_CLI_FAILED": {
+    "message": "$1 ran into an error"
+  },
+  "error_CLI_FAILED": {
+    "message": "The CLI for $1 ran into an error. Try again."
+  },
+  "short_AI_NO_KEY": {
+    "message": "No key for $1 yet"
+  },
+  "error_AI_NO_KEY": {
+    "message": "Add an API key for $1 in Settings to use it."
+  },
+  "short_AI_BAD_KEY": {
+    "message": "Invalid key for $1"
+  },
+  "error_AI_BAD_KEY": {
+    "message": "$1 rejected the API key. Check it in Settings."
+  },
+  "short_AI_NO_CREDIT": {
+    "message": "No credit left for $1"
+  },
+  "error_AI_NO_CREDIT": {
+    "message": "Your account for $1 has no credit left, or its spending limit is reached. Check its billing page."
+  },
+  "short_AI_FORBIDDEN": {
+    "message": "$1 refused the request"
+  },
+  "error_AI_FORBIDDEN": {
+    "message": "$1 refused the request. Check the permissions of your key."
+  },
+  "short_AI_BROWSER_BLOCKED": {
+    "message": "Key not allowed in a browser"
+  },
+  "error_AI_BROWSER_BLOCKED": {
+    "message": "The settings of your Anthropic organization do not allow requests from a browser. Use a key of another organization, or Claude (CLI)."
+  },
+  "short_AI_NO_MODEL": {
+    "message": "Model not available for this key"
+  },
+  "error_AI_NO_MODEL": {
+    "message": "The model this extension uses is not available for your key. Check the access of your $1 project."
+  },
+  "short_AI_RATE_LIMITED": {
+    "message": "$1's rate limit reached"
+  },
+  "error_AI_RATE_LIMITED": {
+    "message": "The rate limit of $1 has been reached. Wait a moment and try again."
+  },
+  "short_AI_LIMIT_REACHED": {
+    "message": "Monthly limit for $1 reached"
+  },
+  "error_AI_LIMIT_REACHED": {
+    "message": "You have reached your monthly character limit for $1. You can raise it in Settings."
+  },
+  "short_AI_SERVICE": {
+    "message": "$1 is having problems"
+  },
+  "error_AI_SERVICE": {
+    "message": "$1 is overloaded or having problems. Try again later."
+  },
+  "short_AI_NETWORK": {
+    "message": "No connection to $1"
+  },
+  "error_AI_NETWORK": {
+    "message": "The connection to $1 failed or was cut off. Check your network and try again."
+  },
+  "short_AI_TIMEOUT": {
+    "message": "$1 took too long"
+  },
+  "error_AI_TIMEOUT": {
+    "message": "$1 took too long to respond. Try again."
+  },
+  "short_AI_BAD_REQUEST": {
+    "message": "$1 cannot translate this"
+  },
+  "error_AI_BAD_REQUEST": {
+    "message": "$1 did not accept this text."
+  },
+  "short_AI_BAD_OUTPUT": {
+    "message": "Could not use $1's answer"
+  },
+  "error_AI_BAD_OUTPUT": {
+    "message": "The answer of $1 was not in the expected format. Try again."
+  },
+  "short_AI_REFUSED": {
+    "message": "$1 declined to translate this"
+  },
+  "error_AI_REFUSED": {
+    "message": "$1 declined to translate this text."
+  },
+  "short_KEY_OTHER": {
+    "message": "This key belongs elsewhere"
+  },
+  "error_KEY_OTHER": {
+    "message": "This key belongs to another service. Paste it in the field of that service."
   }
 }

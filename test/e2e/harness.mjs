@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { answer } from '../ai-mocks.mjs';
 
 const modules = process.env.CTE_E2E_MODULES;
 if (!modules) throw new Error('set CTE_E2E_MODULES to a node_modules directory with playwright, react@18 and react-dom@18');
@@ -33,9 +34,17 @@ export const es = (text) => text.replace(/\p{L}+/gu, (word) => `${word}ñ`);
 
 const RATE_LIMITED = { error: { code: 403, message: 'User Rate Limit Exceeded', errors: [{ message: 'User Rate Limit Exceeded', domain: 'usageLimits', reason: 'userRateLimitExceeded' }] } };
 
+/** Where each AI provider's file sends its requests, and the mock that answers instead. */
+const AI_URLS = {
+  'claude-api': ['worker/providers/claude.js', 'https://api.anthropic.com/v1/messages'], 'gpt-api': ['worker/providers/gpt.js', 'https://api.openai.com/v1/responses'],
+  'gemini-api': ['worker/providers/gemini.js', 'https://generativelanguage.googleapis.com/v1beta/interactions'], 'deepseek-api': ['worker/providers/deepseek.js', 'https://api.deepseek.com/chat/completions'],
+};
+/** The mock AI's "Spanish". */
+export const ai = (text) => `AI ${text}`;
+
 /** Behaves like the real service in what matters: see "Findings from the real Google API". */
 function createMock() {
-  const mock = { release: [404, {}], releaseCalls: [], calls: [], phrases: {}, fail: null, delay: 60, burst: { calls: 8, ms: 2000 }, refused: 0 };
+  const mock = { ai: { calls: [], mode: 'ok', delay: 2 }, release: [404, {}], releaseCalls: [], calls: [], phrases: {}, fail: null, delay: 60, burst: { calls: 8, ms: 2000 }, refused: 0 };
   const translate = (html, target) => {
     if (mock.phrases[html]) return mock.phrases[html];
     let result = html.replace(/<[^>]*>|&[#\w]+;|\p{L}+/gu, (token) => (/^[<&]/.test(token) ? token : target === 'es' ? `${token}ñ` : token.replace(/ñ$/, '')));
@@ -71,6 +80,19 @@ export async function launch({ pages = {}, key = KEY, headless = true, colorSche
     if (request.method === 'POST') {
       let text = '';
       for await (const chunk of request) text += chunk;
+      if (request.url.startsWith('/ai/')) {
+        const id = request.url.slice(4);
+        const { headers } = request;
+        mock.ai.calls.push({ id, headers, body: text });
+        const reply = answer(id, JSON.parse(text), mock.ai.mode, ai);
+        response.writeHead(reply.status, reply.headers);
+        for (const chunk of reply.chunks) {
+          await sleep(mock.ai.delay);
+          if (response.destroyed) return void (mock.ai.cancelled = (mock.ai.cancelled ?? 0) + 1);
+          response.write(chunk);
+        }
+        return void response.end();
+      }
       const [status, body] = await mock.handle(request, JSON.parse(text));
       response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
       return;
@@ -98,6 +120,7 @@ export async function launch({ pages = {}, key = KEY, headless = true, colorSche
   replaceIn('worker/google.js', 'https://translation.googleapis.com/language/translate/v2', `http://127.0.0.1:${port}/translate`);
 
   replaceIn('worker/update.js', 'https://api.github.com/repos/juzser/tidy-translate-chrome-extension/releases/latest', `http://127.0.0.1:${port}/latest-release`);
+  for (const [id, [file, url]] of Object.entries(AI_URLS)) replaceIn(file, url, `http://127.0.0.1:${port}/ai/${id}`);
   for (const patch of patches) replaceIn(...patch);
 
   const profile = join(dir, 'profile');
@@ -166,6 +189,8 @@ export async function launch({ pages = {}, key = KEY, headless = true, colorSche
       await until(() => view.run('() => Boolean(CTE.page && CTE.selection)').catch(() => false), 'content script');
       return Object.assign(page, { view, tabId: await browser.tabId(page) });
     },
+    /** What the options page knows about a provider. */
+    provider: async (id) => (await browser.ask({ type: 'state' })).providers.find((provider) => provider.id === id),
     startPage: (page, options_ = {}) => browser.ask({ type: 'page-start', tabId: page.tabId, engine: 'google', target: 'es', ...options_ }),
     restorePage: (page) => browser.ask({ type: 'page-restore', tabId: page.tabId }),
     async close() {
@@ -209,9 +234,10 @@ async function contentView(context, page) {
       const rect = box.getBoundingClientRect();
       const text = (selector) => root.querySelector(selector)?.textContent ?? null;
       return { text: text('.text'), quiet: text('.quiet'), problem: text('.problem span'), action: text('.problem button'), busy: box.getAttribute('aria-busy') === 'true',
-        icon: box.querySelector('.slot').title, claude: box.querySelector('.slot').classList.contains('claude'), panel: Boolean(root.querySelector('.panel')),
+        icon: box.querySelector('.slot').title, ai: box.querySelector('.slot').classList.contains('ai'), panel: Boolean(root.querySelector('.panel')),
         panelText: text('.panel'), aiFailed: box.querySelector('.slot').classList.contains('ai-failed'), senses: text('.senses'), rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
-        children: box.childElementCount, focus: root.activeElement?.title ?? null };
+        children: box.childElementCount, focus: root.activeElement?.title || root.activeElement?.getAttribute('aria-label') || null,
+        list: root.querySelector('.picker-list') && [...root.querySelectorAll('.picker-name, .picker-none')].map((name) => name.textContent) };
     }`, null, frameId),
     hasIcon: () => view.run('() => CTE.bubble.hasIcon()'),
     async rectOf(selector, frameId) {
@@ -239,12 +265,12 @@ async function contentView(context, page) {
       const { x, y } = await view.rectOf(selector) ?? rect;
       await page.mouse.click(x, y);
     },
-    async choose(name, value) {
-      await view.run(`([name, value]) => {
-        const select = chrome.dom.openOrClosedShadowRoot(CTE.uiHost).querySelector('[data-name="' + name + '"]');
-        select.value = value;
-        select.dispatchEvent(new Event('change'));
-      }`, [name, value]);
+    /** Chooses a language as a user does. */
+    async choose(name, code) {
+      await view.click(`[data-name="${name}"]`);
+      await until(async () => (await view.bubble()).list, 'list');
+      await page.keyboard.type(code);
+      await page.keyboard.press('Enter');
     },
   };
   return view;

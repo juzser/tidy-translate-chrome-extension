@@ -1,8 +1,10 @@
 import { TranslateError, toErrorReply } from '../shared/errors.js';
 import { LANGUAGE_CODES, isLanguage } from '../shared/languages.js';
+import { PROVIDERS, providerOf } from '../shared/providers.js';
+import { Ai } from './ai.js';
 import { Budget, Cooldown, Limiter, Pacer } from './flow.js';
-import { NativeClient, needsSetup } from './native.js';
-import { Settings, Usage } from './store.js';
+import { NativeClient } from './native.js';
+import { RecentLanguages, Settings, Usage, aiLimitOf } from './store.js';
 import { Updates } from './update.js';
 import { Translator, cleanSegmentsRequest, cleanTextRequest } from './translator.js';
 
@@ -12,8 +14,22 @@ const secured = (async () => storage.setAccessLevel({ accessLevel: 'TRUSTED_CONT
 
 const settings = new Settings(storage, secured, chrome.i18n.getUILanguage());
 const usage = new Usage(storage);
-const native = new NativeClient();
-const translator = new Translator({ settings, usage, native, limiter: new Limiter(2), pacer: new Pacer(), cooldown: new Cooldown(chrome.storage.session) });
+const usages = Object.fromEntries(PROVIDERS.filter(({ via }) => via === 'api').map(({ id }) => [id, new Usage(storage, Date.now, id)]));
+const recent = new RecentLanguages(storage);
+
+const hostStateName = (host) => (host === 'claude' ? 'hostState' : `hostState:${host}`);
+/** What the last contact with a CLI told: 'OK', an error code, or null before the first one. */
+const hostState = {
+  async get(host) {
+    const name = hostStateName(host);
+    return (await storage.get(name))[name] ?? null;
+  },
+  async set(host, state) {
+    if (await hostState.get(host) !== state) await storage.set({ [hostStateName(host)]: state });
+  },
+};
+const ai = new Ai({ settings, native: new NativeClient(), usages, hostState, version: chrome.runtime.getManifest().version });
+const translator = new Translator({ settings, usage, ai, limiter: new Limiter(2), pacer: new Pacer(), cooldown: new Cooldown(chrome.storage.session) });
 
 // For page translation only; the bubble always follows a press of the user.
 const budget = new Budget(chrome.storage.session);
@@ -28,42 +44,25 @@ const OWN_ORIGIN = chrome.runtime.getURL('').slice(0, -1);
 const isOwnPage = (sender) => sender.id === chrome.runtime.id && sender.origin === OWN_ORIGIN;
 const isContentScript = (sender) => sender.id === chrome.runtime.id && sender.tab !== undefined && sender.origin !== OWN_ORIGIN;
 
-// ---- Claude host ----
+// ---- The AI provider ----
 
-async function rememberHost(state) {
-  const { hostState } = await storage.get('hostState');
-  if (state === 'WORKS') state = hostState === 'HOST_OUTDATED' ? hostState : 'OK'; // a translation does not tell the version
-  if (hostState !== state) await storage.set({ hostState: state });
+/** Whether the user may switch it on. A CLI of an older connection still works with Claude. */
+async function isSetUp({ id, via, host }) {
+  if (via === 'api') return (await settings.getKey(id).catch(() => null)) !== null;
+  const state = await hostState.get(host);
+  return state === 'OK' || (state === 'HOST_OUTDATED' && host === 'claude');
 }
 
-/** Asks the host whether it works; also makes it start its waiting processes. */
-async function checkHost() {
-  let state;
-  try {
-    const { claude, version } = await native.request({ type: 'ping' });
-    state = !claude ? 'CLAUDE_NOT_FOUND' : version === chrome.runtime.getManifest().version ? 'OK' : 'HOST_OUTDATED';
-  } catch (error) {
-    state = error.code;
-  }
-  await rememberHost(state);
-  return state;
+/** For the options page and the popup. Of a saved key they get the end only; the key itself never leaves the service worker. */
+async function describeProvider(provider) {
+  const { id, via, host } = provider;
+  const about = { id, isSetUp: await isSetUp(provider) };
+  if (via === 'host') return { ...about, hostState: await hostState.get(host) };
+  const [key, usage, current] = await Promise.all([settings.getKey(id).catch(() => null), usages[id].get(), settings.get()]);
+  return { ...about, keyEnd: keyEndOf(key), usage, limit: aiLimitOf(current, id) };
 }
 
-/** Runs a translation and keeps the shown host state in step with what really happened. */
-async function track(engine, action) {
-  if (engine !== 'claude') return action();
-  try {
-    const reply = await action();
-    if (!reply.error) await rememberHost('WORKS');
-    else if (isHostState(reply.error.code)) await rememberHost(reply.error.code);
-    return reply;
-  } catch (error) {
-    if (isHostState(error.code)) await rememberHost(error.code);
-    throw error;
-  }
-}
-
-const isHostState = (code) => ['HOST_MISSING', 'HOST_FORBIDDEN', 'HOST_STOPPED', 'CLAUDE_NOT_FOUND', 'CLAUDE_NOT_LOGGED_IN'].includes(code);
+const keyEndOf = (key) => (key ? key.slice(-4) : null);
 
 // ---- Pages ----
 
@@ -98,7 +97,7 @@ async function continuePage(tabId) {
 async function translateParagraph(tabId, frameId) {
   if (await budget.isPaused(tabId)) await continuePage(tabId);
   else await budget.renew(tabId);
-  await sendToTab(tabId, { type: 'paragraph', engine: 'claude', target: (await settings.get()).primary }, { frameId });
+  await sendToTab(tabId, { type: 'paragraph', engine: 'ai', target: (await settings.get()).primary }, { frameId });
 }
 
 async function restorePage(tabId) {
@@ -113,10 +112,11 @@ async function togglePage(tabId) {
 }
 
 async function setBadge(tabId, errorCode) {
+  const { name } = await ai.active();
   await Promise.all([
     chrome.action.setBadgeText({ tabId, text: errorCode ? '!' : null }), // null: back to the one for all tabs
     chrome.action.setBadgeBackgroundColor({ tabId, color: '#b45309' }),
-    chrome.action.setTitle({ tabId, title: chrome.i18n.getMessage(errorCode ? `error_${errorCode}` : 'appName') }),
+    chrome.action.setTitle({ tabId, title: chrome.i18n.getMessage(errorCode ? `error_${errorCode}` : 'appName', [name]) }),
   ]).catch(() => {}); // the tab may be gone
 }
 
@@ -156,20 +156,38 @@ async function messagesForPages() {
   return Object.fromEntries(Object.entries(messages).map(([name, { message }]) => [name, message]));
 }
 
+async function rememberLanguage({ code }) {
+  const { primary, secondary } = await settings.get();
+  await recent.add(code, [primary, secondary]);
+  return recent.get();
+}
+
+function keyOwner(id) {
+  if (id !== undefined && providerOf(id)?.via !== 'api') throw new TranslateError('BAD_REQUEST');
+  return id;
+}
+
+function cliOf(id) {
+  const provider = providerOf(id);
+  if (provider?.via !== 'host') throw new TranslateError('BAD_REQUEST');
+  return provider;
+}
+
 const fromContent = {
   async config() {
-    const { primary, secondary, theme, showIcon, autoClaude } = await settings.get();
-    return { primary, secondary, theme, showIcon, autoAi: autoClaude, languages: LANGUAGE_CODES, messages: await messagesForPages() };
+    const { primary, secondary, theme, showIcon, autoAi } = await settings.get();
+    const { id, name } = await ai.active();
+    return { primary, secondary, theme, showIcon, autoAi, ai: { id, name }, recent: await recent.get(), languages: LANGUAGE_CODES, messages: await messagesForPages() };
   },
   async segments(message, sender) {
     const { id: tabId } = sender.tab;
     const request = cleanSegmentsRequest(message);
-    const { results, error } = await track(request.engine, () => translator.segments(request, {
+    const { results, error } = await translator.segments(request, {
       budget: {
         spend: (engine, chars) => budget.spend(tabId, engine, chars),
         giveBack: (engine, chars) => budget.giveBack(tabId, engine, chars),
       },
-    }));
+    });
     return { results, ...(error ? { error: toErrorReply(error) } : {}) };
   },
   async 'page-error'({ code }, sender) {
@@ -180,28 +198,40 @@ const fromContent = {
     const state = await pageState(sender.tab.id);
     if (state?.active && !state.error) await sendToTab(sender.tab.id, { type: 'page-start', engine: state.engine, target: state.target });
   },
-  warm: async () => void (await checkHost()),
-  'open-options': async ({ section }) => void (await openOptions(['key', 'claude'].includes(section) ? `#${section}` : '')),
+  /** The bubble is about to need the AI: a CLI takes a moment to start. */
+  async warm() {
+    const provider = await ai.active();
+    if (provider.via === 'host') await ai.checkHost(provider);
+  },
+  'language-chosen': rememberLanguage,
+  'open-options': async ({ section }) => void (await openOptions(['key', 'ai'].includes(section) ? `#${section}` : '')),
 };
 
 const fromOwnPages = {
   async state() {
-    const [key, current, used, { hostState }, update, canUpdate] = await Promise.all([settings.getKey().catch(() => null), settings.get(), usage.get(), storage.get('hostState'), updates.notice(), isManualInstall()]);
-    // Options shows only the end of a saved key; the key itself never leaves the service worker.
-    return { settings: current, keyEnd: key ? key.slice(-4) : null, usage: used, hostState: hostState ?? null, update, canUpdate, languages: LANGUAGE_CODES };
+    const [key, current, used, providers, latest, update, canUpdate] = await Promise.all([settings.getKey().catch(() => null), settings.get(), usage.get(), Promise.all(PROVIDERS.map(describeProvider)), recent.get(), updates.notice(), isManualInstall()]);
+    return { settings: current, keyEnd: keyEndOf(key), usage: used, providers, recent: latest, update, canUpdate, languages: LANGUAGE_CODES };
   },
   async 'settings-save'({ patch }) {
+    const { aiProvider: before } = await settings.get();
+    const wanted = providerOf(patch?.aiProvider);
+    if (wanted && wanted.id !== before && !(await isSetUp(wanted))) throw new TranslateError(wanted.via === 'api' ? 'AI_NO_KEY' : 'HOST_MISSING');
     const after = await settings.update(patch);
-    for (const tab of await chrome.tabs.query({})) sendToTab(tab.id, { type: 'config-changed' });
+    const providerChanged = after.aiProvider !== before;
+    if (providerChanged) await createMenus();
+    for (const tab of await chrome.tabs.query({})) sendToTab(tab.id, { type: 'config-changed', providerChanged });
     return after;
   },
-  'key-save': ({ key }) => settings.setKey(key),
-  'key-delete': () => settings.deleteKey(),
-  async 'key-test'() {
+  // `provider`: the id of one that takes a key, or nothing for Google Cloud Translation.
+  'key-save': ({ key, provider }) => settings.setKey(key, keyOwner(provider)),
+  'key-delete': ({ provider }) => settings.deleteKey(keyOwner(provider)),
+  async 'key-test'({ provider }) {
+    if (keyOwner(provider)) return ai.test(provider).then(() => ({ ok: true }), (error) => ({ ok: false, error: toErrorReply(error) }));
     const key = await settings.getKey();
     return key ? translator.testKey(key) : { ok: false, error: { code: 'NO_KEY' } };
   },
-  'host-check': checkHost,
+  'host-check': ({ provider }) => ai.checkHost(cliOf(provider)),
+  'language-chosen': rememberLanguage,
   async 'update-check'() {
     const notice = await updates.check({ again: true });
     await showUpdateBadge();
@@ -212,7 +242,7 @@ const fromOwnPages = {
     await showUpdateBadge();
   },
   'page-state': ({ tabId }) => pageState(tabId),
-  'page-start': ({ tabId, engine, target }) => startPage(tabId, { engine: engine === 'claude' ? 'claude' : 'google', target }),
+  'page-start': ({ tabId, engine, target }) => startPage(tabId, { engine: engine === 'ai' ? 'ai' : 'google', target }),
   'page-continue': ({ tabId }) => continuePage(tabId),
   'page-restore': ({ tabId }) => restorePage(tabId),
 };
@@ -227,11 +257,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
-/** For requests to Claude that the user did not ask for one by one. */
-async function isAutomaticAllowed() {
-  const [{ autoClaude }, { hostState }] = await Promise.all([settings.get(), storage.get('hostState')]);
-  return autoClaude && !needsSetup(hostState);
-}
+/** For requests to the AI that the user did not ask for one by one. */
+const isAutomaticAllowed = async () => (await settings.get()).autoAi && ai.isReady(await ai.active());
 
 /** One port per card translation: it carries the streamed text, and closing it cancels. */
 chrome.runtime.onConnect.addListener((port) => {
@@ -248,10 +275,10 @@ chrome.runtime.onConnect.addListener((port) => {
     try {
       const request = cleanTextRequest(message);
       if (message.automatic === true && !(await isAutomaticAllowed())) return post({ type: 'skipped' });
-      const reply = await track(request.engine, () => translator.text(request, {
+      const reply = await translator.text(request, {
         signal: abort.signal,
         onDelta: (text) => post({ type: 'delta', text }),
-      }));
+      });
       post({ type: 'done', ...reply });
     } catch (error) {
       post({ type: 'error', ...toErrorReply(error) });
@@ -262,19 +289,22 @@ chrome.runtime.onConnect.addListener((port) => {
 // ---- Menu and keyboard ----
 
 async function createMenus() {
+  const { name } = await ai.active();
   await chrome.contextMenus.removeAll();
   const add = (id, contexts) => chrome.contextMenus.create({
-    id, contexts, title: chrome.i18n.getMessage(`menu_${id}`), documentUrlPatterns: ['http://*/*', 'https://*/*', 'file:///*'],
+    id, contexts, title: chrome.i18n.getMessage(`menu_${id}`, [name]), documentUrlPatterns: ['http://*/*', 'https://*/*', 'file:///*'],
   }, () => void chrome.runtime.lastError);
   add('selection', ['selection']);
-  add('selectionClaude', ['selection']);
+  add('selectionAi', ['selection']);
   add('page', ['page', 'link', 'image', 'selection']);
-  add('paragraphClaude', ['page', 'link', 'selection']);
+  add('paragraphAi', ['page', 'link', 'selection']);
 }
 
 /** Chrome runs content scripts only in pages that are loaded afterwards, so open tabs get them here. */
 async function injectIntoOpenTabs() {
-  const [{ js, matches }] = chrome.runtime.getManifest().content_scripts;
+  const { content_scripts: scripts } = chrome.runtime.getManifest();
+  const [{ matches }] = scripts;
+  const js = scripts.flatMap((script) => script.js);
   for (const { id: tabId, discarded } of await chrome.tabs.query({ url: matches })) {
     // Some pages refuse, such as the Chrome Web Store; a discarded tab loads anew anyway.
     if (!discarded) chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ['content/replace.js', ...js] }).catch(() => {});
@@ -286,15 +316,15 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === 'update') indexedDB.deleteDatabase('translations'); // version 0.1.0 stored translations
   createMenus();
   if (reason === 'install') openOptions('#key');
-  // The connection to Claude is installed separately and may now be older than the extension.
-  else storage.get('hostState').then(({ hostState }) => ['OK', 'HOST_OUTDATED'].includes(hostState) && checkHost());
+  // The connection to a CLI is installed separately and may now be older than the extension.
+  else for (const provider of PROVIDERS.filter(({ via }) => via === 'host')) hostState.get(provider.host).then((state) => ['OK', 'HOST_OUTDATED'].includes(state) && ai.checkHost(provider));
 });
 
 chrome.contextMenus.onClicked.addListener(async ({ menuItemId, frameId }, tab) => {
   if (!tab?.id) return;
   if (menuItemId === 'page') await togglePage(tab.id);
-  else if (menuItemId === 'paragraphClaude') await translateParagraph(tab.id, frameId);
-  else await sendToTab(tab.id, { type: 'selection', engine: menuItemId === 'selectionClaude' ? 'claude' : 'google' }, { frameId });
+  else if (menuItemId === 'paragraphAi') await translateParagraph(tab.id, frameId);
+  else await sendToTab(tab.id, { type: 'selection', engine: menuItemId === 'selectionAi' ? 'ai' : 'google' }, { frameId });
 });
 
 chrome.commands.onCommand.addListener(async (command, tab) => {

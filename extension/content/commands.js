@@ -36,6 +36,7 @@
         break;
       case 'config-changed':
         CTE.forgetConfig();
+        if (message.providerChanged) CTE.page.forgetAi();
         break;
     }
   });

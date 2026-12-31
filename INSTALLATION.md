@@ -1,12 +1,12 @@
 # Installation guide
 
-There are three parts. Part 1 is required. After that you need at least one engine: Google (part 2) or Claude (part 3).
+There are three parts. Part 1 is required. After that you need at least one engine: Google (part 2) or an AI (part 3).
 
 | | For | Needs |
 | --- | --- | --- |
 | 1. Extension | everything | Chrome 120 or later |
 | 2. Google key | the default, fast translation | a Google Cloud account with billing |
-| 3. Claude | "Translate with Claude" | macOS or Linux, Node 22 or later, Git, a logged-in Claude CLI |
+| 3. AI | "Translate with AI" | an API key; or macOS or Linux with Node 22 or later, Git, and the Claude CLI or the Codex CLI |
 
 ## 1. Install the extension
 
@@ -36,7 +36,7 @@ According to [Google's pricing](https://cloud.google.com/translate/pricing) (see
 To avoid surprises:
 
 - The extension stops at 450,000 characters a month. You can change this in settings. It counts only what it sends itself on this computer.
-- Each tab pauses page translation after 60,000 characters to Google or 30,000 to Claude, until you click **Continue translating** in the popup.
+- Each tab pauses page translation after 60,000 characters to Google or 30,000 to an AI, until you click **Continue translating** in the popup.
 - Set a daily character limit in [Quotas](https://console.cloud.google.com/apis/api/translate.googleapis.com/quotas). It works even if the key leaks.
 - Google's budget alerts only send email. They do not stop anything.
 
@@ -47,27 +47,56 @@ To avoid surprises:
 - Before you publish changes to the code, run `npm test`. One test fails if something in the project looks like a real key.
 - If the key leaks, delete it under **Credentials** and create a new one.
 
-## 3. Connect Claude (optional)
+## 3. Choose an AI (optional)
 
-Chrome does not let extensions run programs. The command below registers a small local program as a bridge to the Claude CLI already on your computer; it does not install Claude. Chrome starts it when needed, and only this extension may call it. Each translation uses the quota of the logged-in Claude account.
+Open **AI translation** in the settings. Click a service to see its steps, then switch it on. Only one is active, and the extension never changes it by itself.
 
-1. Install [Claude Code](https://code.claude.com) and log in. To check, `claude -p "hi"` must answer.
+| Service | Paid by | Works on |
+| --- | --- | --- |
+| Claude (CLI) | your Claude plan | macOS, Linux |
+| GPT (Codex CLI) | your ChatGPT plan | macOS, Linux |
+| Claude, GPT, Gemini or DeepSeek (API key) | use, billed to your key | everywhere |
+
+### With an API key
+
+1. Click the service, then **Create a key**, and create one just for this extension. The account may need credit first.
+2. Paste the key, then click **Save** and **Test key**.
+3. Switch the service on.
+
+- Each key has its own monthly limit in the extension, 300,000 characters at first. Every request counts as at least 500, because the instructions sent with it cost something too. Set a spending limit in the service's own console as well: it works even if the key leaks.
+- With Gemini's free tier, Google may use your text to improve its products. With billing turned on, it does not.
+- Read the service's privacy policy before you send it private text.
+
+### With the Claude CLI or the Codex CLI
+
+Chrome does not let extensions run programs. The command below registers a small local program as a bridge to the CLI already on your computer; it does not install the CLI. Chrome starts it when needed, and only this extension may call it.
+
+1. Install [Claude Code](https://code.claude.com) or the [Codex CLI](https://developers.openai.com/codex/cli), or both. For Claude, log in; to check, `claude -p "hi"` must answer.
 2. Open a terminal and run this from any folder:
 
    ```sh
-   npx --yes github:juzser/tidy-translate-chrome-extension#v0.2.0
+   npx --yes github:juzser/tidy-translate-chrome-extension#v0.3.0
    ```
 
-   Add ` --model haiku` for a smaller model, or ` --claude <path>` if the Claude CLI is not found. In a copy of the source code, `node host/install.mjs` does the same.
-3. In the extension's settings, click **Check connection**.
+   Add ` --model haiku` for a smaller Claude model, or ` --claude <path>` or ` --codex <path>` if a CLI is not found. In a copy of the source code, `node host/install.mjs` does the same.
+3. For Codex only, log in with ChatGPT once more, for this extension alone:
 
-Run the command again if you change the Node version or move the Claude CLI, or when the extension asks for it after an update.
+   ```sh
+   npx --yes github:juzser/tidy-translate-chrome-extension#v0.3.0 codex-login
+   ```
+
+   Your usual Codex login and settings are neither used nor changed.
+4. In the extension's settings, click **Check connection** under the service, then switch it on.
+
+Codex is a coding agent that can normally run commands. The extension takes all its tools away, and tests this on your computer for each Codex version before it sends any text. That takes a few seconds the first time. A version that fails is not used.
+
+Run the first command again if you change the Node version or move a CLI, or when the extension asks for it after an update.
 
 ## Try it
 
 1. Open a page in a foreign language and select a sentence.
 2. Press `Alt+T` (`⌥T` on Mac). The translation appears next to the selection.
-3. Press it again for Claude's version, if you did part 3.
+3. Press it again for the AI's version, if you did part 3.
 4. Press `Alt+Shift+T` (`⌥⇧T` on Mac) to translate the page, and again to show the original.
 
 ## Troubleshooting
@@ -80,8 +109,11 @@ Run the command again if you change the Node version or move the Claude CLI, or 
 | The toolbar icon shows `!` | Open the popup for the reason. If the page is paused, click **Continue translating**. |
 | The key cannot be kept private | Restart Chrome. The extension does not use the key unless Chrome can hide it from web pages. |
 | Wrong key, or API not enabled | Check steps 3 to 5 of part 2, and that the key belongs to the right project. |
-| The Claude connection is not installed | Run the command from part 3 again, then click **Check connection**. If that does not help, quit and reopen Chrome. |
+| The connection to a CLI is not installed | Run the command from part 3 again, then click **Check connection**. If that does not help, quit and reopen Chrome. |
 | Claude is not logged in | Run `claude` in a terminal and log in. |
+| Codex is not logged in | Run the `codex-login` command from part 3. A login in Codex itself does not count here. |
+| This Codex version is not used | It did not pass the safety check. Update the Codex CLI and click **Check connection**, or choose another service. |
+| An API key works elsewhere but not here | Check that it was pasted under the right service, and that the account has credit. Some Anthropic organizations do not allow requests from a browser. |
 
 ## Update
 
@@ -89,12 +121,12 @@ The extension checks GitHub every 5 days and shows a notice in its popup when a 
 
 1. Download the new ZIP and replace the contents of the same folder.
 2. Click the extension's reload button at `chrome://extensions`.
-3. If the extension says the Claude connection is older, run the command it shows.
+3. If the extension says the connection to a CLI is older, run the command it shows.
 
-Your key and settings are kept. When updating from 0.1.0, also reload the tabs that are open.
+Your keys and settings are kept. When updating from 0.1.0, also reload the tabs that are open.
 
 ## Remove
 
-1. If you did part 3, run `npx --yes github:juzser/tidy-translate-chrome-extension#v0.2.0 uninstall`.
+1. If you did part 3, run `npx --yes github:juzser/tidy-translate-chrome-extension#v0.3.0 uninstall`. It also logs Codex out of the folder it used for this extension; if Codex left files of its own there, the command says where.
 2. Click **Remove** at `chrome://extensions`, then delete the folder.
-3. Delete the key in Google Cloud.
+3. Delete the keys you created, in Google Cloud and at the AI service.
