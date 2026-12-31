@@ -282,6 +282,80 @@ test('another provider is asked about again; a question about the one before is 
   await page.close();
 });
 
+test('a button that names the AI does not get around the question, unless there is a Google key', async () => {
+  // Allowed for one provider, then another one is active and the page is still translated.
+  await use('gpt-api');
+  await store({ pageConsents: ['gpt-api'] });
+  const page = await browser.open('/article');
+  await browser.startPage(page, { engine: undefined });
+  await until(async () => await page.textContent('#p') === ai(SENTENCE), 'with GPT');
+  await use('gemini-api');
+  const popup = await popupFor(page);
+  await until(async () => await popup.textContent('#redo') === 'Retranslate with Gemini', 'button');
+  let calls = asked();
+  await popup.click('#redo');
+  await popup.waitForSelector('#ask:visible');
+  assert.match(await popup.textContent('#ask'), /Gemini/);
+  await popup.click('#ask-no');
+  await sleep(200);
+  assert.deepEqual([asked(), await stored('pageConsents')], [calls, ['gpt-api']]);
+  await popup.click('#redo');
+  await popup.click('#ask-yes');
+  await until(() => asked() > calls, 'after a yes');
+  assert.equal(browser.mock.ai.calls.at(-1).id, 'gemini-api');
+  assert.deepEqual(await stored('pageConsents'), ['gpt-api', 'gemini-api']);
+  await browser.restorePage(page);
+
+  // Translated by Google, whose key is then deleted.
+  await use('deepseek-api');
+  await browser.ask({ type: 'key-save', key: KEY });
+  await browser.startPage(page, { engine: undefined });
+  await until(async () => await page.textContent('#p') === es(SENTENCE), 'with Google');
+  await browser.ask({ type: 'key-delete' });
+  calls = asked();
+  await until(async () => await popup.textContent('#redo') === 'Retranslate with DeepSeek' && await popup.isVisible('#redo'), 'button');
+  await popup.click('#redo');
+  await popup.waitForSelector('#ask:visible');
+  await sleep(200);
+  assert.equal(asked(), calls);
+  assert.deepEqual(await browser.startPage(page, { engine: 'ai' }), { ask: 'deepseek-api' }, 'the worker decides it');
+
+  // With a Google key the button names what the user wants.
+  await browser.ask({ type: 'key-save', key: KEY });
+  await popup.reload();
+  await popup.click('#redo');
+  await until(async () => await page.textContent('#p') === ai(SENTENCE), 'without a question');
+  assert.equal(await popup.isHidden('#ask'), true);
+  await popup.close();
+  await page.close();
+});
+
+test('options: automatic translation is only for use with Google, and says so', async () => {
+  const { options } = browser;
+  await options.bringToFront();
+  const row = async () => {
+    await options.reload();
+    await options.locator('#shortcuts dt').first().waitFor();
+    return { text: await options.textContent('#ai .setting:has(#autoAi)') + await options.textContent('#auto-note'), disabled: await options.isDisabled('#autoAi'), checked: await options.isChecked('#autoAi') };
+  };
+  let shown = await row();
+  assert.equal(shown.disabled, true);
+  assert.match(shown.text, /With a Google key/);
+  assert.doesNotMatch(await options.textContent('main'), /only Google is used|Google's translation appears first/);
+  await use('gpt-api');
+  await browser.ask({ type: 'settings-save', patch: { autoAi: true } });
+  shown = await row();
+  assert.deepEqual([shown.disabled, shown.checked], [true, true]);
+  assert.match(shown.text, /Without a Google key, the AI already does every translation\./);
+  assert.doesNotMatch(shown.text, /appears first|only Google/);
+  await browser.ask({ type: 'key-save', key: KEY });
+  shown = await row();
+  assert.deepEqual([shown.disabled, shown.checked], [false, true], 'the stored value is kept');
+  assert.match(shown.text, /Google's translation appears first/);
+  await browser.ask({ type: 'key-delete', provider: 'gpt-api' });
+  assert.match((await row()).text, /GPT \(API key\) is not set up yet\. Until then, only Google is used\./);
+});
+
 test('a page can neither answer the question nor see the keys, and a script cannot allow what was not asked', async () => {
   await use('gpt-api');
   const page = await browser.open('/article');

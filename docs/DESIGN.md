@@ -227,7 +227,9 @@ one of the two configured, and say clearly what is missing.
 - **Whole pages with an AI** cost more, so `startPage` answers `{ ask: provider }` until the user said yes for that provider
   (`pageConsents`). The popup asks inline; for the shortcut and the menu `content/question.js` asks on the page, in our closed
   shadow root. The box gets the focus, not a button, so that an Enter meant for the page says nothing. The worker accepts
-  a yes only for the question it sent to that tab, which is kept in the session storage. "Translate with <AI>" in the
-  popup, shown when there is a Google key, names the AI and is not asked about.
+  a yes only for the question it sent to that tab, which is kept in the session storage. A button that names the AI is
+  only free of the question when there is a Google key; the worker decides that, not the popup.
+- "Translate with AI automatically" means Google and the AI together, so without a Google key the switch is disabled and says why;
+  its value is kept.
 - Nothing set up: one message (`NOT_SET_UP`) everywhere, leading to `#start` in the options, a choice between Google and AI only
   that disappears once something is set up.

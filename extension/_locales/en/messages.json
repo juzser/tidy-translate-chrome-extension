@@ -530,6 +530,12 @@
   "autoAiHint": {
     "message": "Google's translation appears first, then the AI's replaces it. Every selection you translate then uses your plan or your API key. Whole pages are not affected."
   },
+  "autoAiNoGoogle": {
+    "message": "Without a Google key, the AI already does every translation."
+  },
+  "autoAiNeedsGoogle": {
+    "message": "With a Google key and an AI, both start together: first you see Google's text, then the AI's."
+  },
   "autoAiNote": {
     "message": "$1 is not set up yet. Until then, only Google is used."
   },

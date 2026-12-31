@@ -56,7 +56,10 @@ async function render() {
   $('autoAi').checked = settings.autoAi;
   $('start').hidden = state.first !== null;
   const { isSetUp } = state.providers.find(({ id }) => id === settings.aiProvider);
-  say($('auto-note'), settings.autoAi && !isSetUp ? t('autoAiNote', title) : '');
+  // It means "Google and the AI together", so without a Google key it has no effect; the choice is kept for later.
+  $('autoAi').disabled = !keyEnd;
+  $('auto-hint').textContent = keyEnd ? t('autoAiHint') : isSetUp ? t('autoAiNoGoogle') : t('autoAiNeedsGoogle');
+  say($('auto-note'), keyEnd && settings.autoAi && !isSetUp ? t('autoAiNote', title) : '');
   $('key-optional').hidden = Boolean(keyEnd) || !isSetUp;
   $('key-optional').textContent = t('keyOptional', title);
   $('privacy-text').textContent = t('privacyText', name, company);

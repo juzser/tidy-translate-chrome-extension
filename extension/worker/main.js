@@ -110,8 +110,9 @@ async function problemOf(provider) {
 }
 
 /**
- * Without `engine` it is the one for "just translate". If that is an AI and the user never allowed whole pages with
- * it, nothing starts and the answer is `{ ask: provider }`. Throws what is missing.
+ * Without `engine` it is the one for "just translate". When there is no Google key and the user never allowed whole
+ * pages with the AI, nothing starts and the answer is `{ ask: provider }`, whichever button was pressed. With a Google
+ * key, only a button that names the AI leads to it. Throws what is missing.
  */
 async function startPage(tabId, { engine, provider, target } = {}) {
   if (!engine) {
@@ -121,11 +122,13 @@ async function startPage(tabId, { engine, provider, target } = {}) {
     if (engine === 'ai') {
       const problem = await problemOf(providerOf(provider));
       if (problem) throw new TranslateError(problem);
-      if (!(await consents.has(provider))) return { ask: provider };
     }
   }
-  if (engine === 'ai') await requireActive(provider);
-  else if (!(await settings.getKey())) throw new TranslateError('NO_KEY');
+  if (engine === 'ai') {
+    await requireActive(provider);
+    const hasGoogle = await settings.getKey().catch(() => null);
+    if (!hasGoogle && !(await consents.has(provider))) return { ask: provider };
+  } else if (!(await settings.getKey())) throw new TranslateError('NO_KEY');
   await questions.take(tabId);
   await budget.renew(tabId);
   await setBadge(tabId, null);
