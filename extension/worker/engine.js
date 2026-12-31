@@ -11,11 +11,13 @@ export class Engines {
     this.#hostState = hostState;
   }
 
-  /** Whether the user may switch it on. A CLI of an older connection still works with Claude. */
+  /**
+   * Whether the user may switch it on. A connection of another version counts: it usually works, and `askHost`
+   * sends nothing to one that does not know the CLI.
+   */
   async isSetUp({ id, via, host }) {
     if (via === 'api') return (await this.#settings.getKey(id).catch(() => null)) !== null;
-    const state = await this.#hostState.get(host);
-    return state === 'OK' || (state === 'HOST_OUTDATED' && host === 'claude');
+    return ['OK', 'HOST_OUTDATED'].includes(await this.#hostState.get(host));
   }
 
   /**

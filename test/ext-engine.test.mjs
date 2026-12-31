@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Engines } from '../extension/worker/engine.js';
+import { providerOf } from '../extension/shared/providers.js';
 import { PageConsents, Settings } from '../extension/worker/store.js';
 import { FakeStorage } from './ext-fakes.mjs';
 
@@ -23,6 +24,11 @@ test('without a Google key the active AI, if it is set up', async () => {
   assert.deepEqual(await setup({ states: { claude: 'HOST_OUTDATED' } }).first(), by('claude-cli'));
   assert.deepEqual(await setup({ ai: 'gpt-api', key: 'gpt-api' }).first(), by('gpt-api'));
   assert.deepEqual(await setup({ ai: 'gpt-cli', states: { gpt: 'OK' } }).first(), by('gpt-cli'));
+});
+
+test('a connection of an earlier version still works, for both CLIs, until the user updates it', async () => {
+  const engines = setup({ ai: 'gpt-cli', states: { gpt: 'HOST_OUTDATED', claude: 'HOST_OUTDATED' } });
+  for (const id of ['gpt-cli', 'claude-cli']) assert.equal(await engines.isSetUp(providerOf(id)), true, id);
 });
 
 test('nothing on a fresh installation, also after a look for a connection that was never there', async () => {
