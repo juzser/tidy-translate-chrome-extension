@@ -59,7 +59,7 @@ Open **AI translation** in the settings. Click a service to see its steps, then 
 
 ### With an API key
 
-1. Click the service, then **Create a key**, and create one just for this extension. The account may need credit first.
+1. Click the service, then **Create a key**, and create one just for this extension. Use a normal key, not an admin key. The account may need credit first.
 2. Paste the key, then click **Save** and **Test key**.
 3. Switch the service on.
 

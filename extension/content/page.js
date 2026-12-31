@@ -134,10 +134,10 @@
 
   // ---- State of the running translation ----
 
-  const idle = () => ({ active: false, engine: 'google', target: null, error: null, generation: (state?.generation ?? 0) + 1 });
+  const idle = () => ({ active: false, engine: 'google', provider: null, target: null, error: null, generation: (state?.generation ?? 0) + 1 });
   let state;
   state = idle();
-  let pending = new Map(); // key -> { segments: Set, parts, keep, pre, engine }
+  let pending = new Map(); // key -> { segments: Set, parts, keep, pre, engine, provider }
   let memo = new Map(); // key -> result
   const underway = new Set(); // keys that were sent and have no answer yet, also from before a restart
   let waiting = new WeakMap(); // element -> segments that wait until it is near the viewport
@@ -286,7 +286,8 @@
 
   // ---- Segments ----
 
-  const keyOf = ({ passage }, engine) => `${engine}\n${state.target}\n${JSON.stringify(passage)}`;
+  /** Another provider does not get the credit for the answers of the one before. */
+  const keyOf = ({ passage }, engine) => `${engine === 'ai' ? state.provider : engine}\n${state.target}\n${JSON.stringify(passage)}`;
 
   /** While set, passages are collected here instead of being queued. */
   let collected = null;
@@ -370,7 +371,7 @@
       pending.get(key).segments.add(segment);
       pending.get(key).wave = wave;
     } else {
-      pending.set(key, { key, engine, segments: new Set([segment]), passage: segment.passage, wave, sent: false });
+      pending.set(key, { key, engine, provider: state.provider, segments: new Set([segment]), passage: segment.passage, wave, sent: false });
     }
     schedulePump();
   }
@@ -397,7 +398,7 @@
       let chars = 0;
       // What came into view last is what the user looks at now.
       for (const entry of [...pending.values()].sort((a, b) => b.wave - a.wave)) {
-        if (entry.sent || underway.has(entry.key) || (batch.length > 0 && entry.engine !== batch[0].engine)) continue;
+        if (entry.sent || underway.has(entry.key) || (batch.length > 0 && (entry.engine !== batch[0].engine || entry.provider !== batch[0].provider))) continue;
         // Text that has left the page in the meantime is not worth paying for.
         if (![...entry.segments].some(isCurrent)) {
           pending.delete(entry.key);
@@ -433,7 +434,7 @@
     let reply;
     try {
       reply = await CTE.ask({
-        type: 'segments', engine: batch[0].engine, target, title: document.title.slice(0, 300),
+        type: 'segments', engine: batch[0].engine, provider: batch[0].provider, target, title: document.title.slice(0, 300),
         segments: batch.map(({ passage }, id) => ({ id, ...passage })),
       });
     } catch (error) {
@@ -449,7 +450,8 @@
     if (generation !== state.generation) return pump(); // stopped or restarted meanwhile
     inFlight--;
     // Something about this batch is wrong, not about the engine: the rest of the page goes on.
-    const rejected = BATCH_ERRORS.has(reply.error?.code) && ++rejections < MAX_REJECTED;
+    const rejected = (BATCH_ERRORS.has(reply.error?.code) && ++rejections < MAX_REJECTED)
+      || (reply.error?.code === 'PROVIDER_CHANGED' && state.engine === 'google'); // only a paragraph was for the AI
     if (rejected) reply.error = undefined;
     else if (!reply.error) rejections = 0;
     batch.forEach((entry, id) => {
@@ -690,10 +692,10 @@
     document.removeEventListener('load', onLoad, true);
   }
 
-  function start({ engine, target }) {
-    if (state.active && !state.error && state.engine === engine && state.target === target) return;
+  function start({ engine, provider = null, target }) {
+    if (state.active && !state.error && state.engine === engine && (engine === 'google' || state.provider === provider) && state.target === target) return;
     reset();
-    state = { ...idle(), active: true, engine, target };
+    state = { ...idle(), active: true, engine, provider, target };
     mutationObserver = new MutationObserver(onMutations);
     visibility = new IntersectionObserver(onVisible, { rootMargin: '60% 0px', scrollMargin: '60% 0px' });
     mutationObserver.observe(document, OBSERVED);
@@ -727,11 +729,13 @@
   }
 
   /** Redoes the block around a node, also on a page that is not being translated. */
-  function translateParagraph(node, { engine, target }) {
+  function translateParagraph(node, { engine, provider, target }) {
     const block = blockOf(node);
     if (!block || isBlocked(block)) return;
     if (!state.active) state = { ...state, target, error: null };
-    if (state.error) state.error = null;
+    // The rest of a page that waits for another provider stays as it is.
+    if (state.engine === 'google' || state.provider === provider) state.error = null;
+    state.provider = provider;
     resumeAt = 0;
     const queued = work;
     work = [];
@@ -746,13 +750,15 @@
   }
 
   const status = () => ({
-    active: state.active, engine: state.engine, target: state.target, error: state.error,
+    active: state.active, engine: state.engine, provider: state.provider, target: state.target, error: state.error,
     ...counts, pending: [...pending.values()].reduce((sum, entry) => sum + entry.segments.size, 0) + (scanning ? 1 : 0),
     paused: Date.now() < resumeAt, changed: changed.size,
   });
 
-  /** Another provider was chosen: what the one before answered is not used again. The page keeps what it shows. */
-  const forgetAi = () => { for (const key of memo.keys()) if (key.startsWith('ai\n')) memo.delete(key); };
+  /** The page keeps what it shows, and nothing more is asked in the name of the provider before. */
+  function providerChanged() {
+    if (state.active && state.engine === 'ai' && !state.error) state.error = { code: 'PROVIDER_CHANGED' };
+  }
 
-  CTE.page = { forgetAi, start, resume, restore, translateParagraph, status };
+  CTE.page = { providerChanged, start, resume, restore, translateParagraph, status };
 })();

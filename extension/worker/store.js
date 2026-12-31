@@ -57,8 +57,10 @@ export function cleanSettings(raw, fallback) {
 }
 
 const keyName = (id) => (id === undefined ? 'googleKey' : `key:${id}`);
-/** Prefixes that belong to one service only. */
-const OWNERS = [['sk-ant-', ['claude-api']], ['sk-proj-', ['gpt-api']], ['sk-', ['claude-api', 'gpt-api', 'deepseek-api']], ['AIza', [undefined, 'gemini-api']]];
+/** These manage a whole organization: far too powerful to keep in a browser. */
+const ADMIN = /^sk-(?:ant-)?admin/;
+/** Prefixes that belong to one service only. A plain `sk-` key can be from OpenAI or DeepSeek. */
+const OWNERS = [['sk-ant-', ['claude-api']], ['sk-proj-', ['gpt-api']], ['sk-svcacct-', ['gpt-api']], ['sk-', ['claude-api', 'gpt-api', 'deepseek-api']], ['AIza', [undefined, 'gemini-api']]];
 
 export class Settings {
   #storage;
@@ -101,6 +103,7 @@ export class Settings {
   async setKey(key, id) {
     await this.#requireSecured();
     if (typeof key !== 'string' || !/^[\w.~+/=:-]{10,300}$/.test(key.trim())) throw new TranslateError('KEY_FORMAT');
+    if (ADMIN.test(key.trim())) throw new TranslateError('KEY_ADMIN');
     // A key pasted into the wrong field would be sent to another company.
     if (OWNERS.some(([prefix, owners]) => key.trim().startsWith(prefix) && !owners.includes(id))) throw new TranslateError('KEY_OTHER');
     await this.#storage.set({ [keyName(id)]: key.trim() });

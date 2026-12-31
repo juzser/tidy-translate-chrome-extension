@@ -26,7 +26,7 @@ function showTargets() {
     const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'target', value: code, checked: code === target });
     input.addEventListener('change', () => {
       target = code;
-      if (page?.active) start(page.engine);
+      if (page?.active) start(isAiPage() ? 'ai' : 'google');
     });
     const label = document.createElement('label');
     label.append(input, nameOf(code));
@@ -34,6 +34,8 @@ function showTargets() {
   }));
 }
 
+/** Whether the active provider translated the page, and not the one before it. */
+const isAiPage = () => page?.active && page.engine === 'ai' && page.provider === state.settings.aiProvider;
 const isPaused = () => Boolean(page?.active && (page.budgetPaused || page.error?.code === 'PAUSED'));
 
 /** The line under the buttons, and whether it is an error. */
@@ -59,7 +61,7 @@ function render() {
   $('main').disabled = !page || (!translated && !keyEnd);
   $('main').textContent = translated ? t('showOriginal') : t('translatePage');
   $('main').classList.toggle('primary', !translated);
-  const redoWith = page?.active && page.engine === 'ai' ? 'google' : 'ai';
+  const redoWith = isAiPage() ? 'google' : 'ai';
   $('redo').dataset.engine = redoWith;
   $('redo').disabled = !page || (redoWith === 'google' && !keyEnd);
   $('redo').textContent = redoWith === 'google' ? t('redoGoogle') : t(page?.active ? 'redoAi' : 'withAi', name);
@@ -89,7 +91,8 @@ async function refresh() {
 
 async function start(engine) {
   $('main').disabled = $('redo').disabled = true;
-  await ask({ type: 'page-start', tabId: tab.id, engine, target });
+  const { aiProvider: provider } = state.settings; // the one the button names
+  await ask({ type: 'page-start', tabId: tab.id, engine, provider, target }).catch(() => {}); // changed meanwhile: the new name is shown
   await refresh();
 }
 

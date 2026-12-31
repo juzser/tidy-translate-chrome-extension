@@ -1,5 +1,6 @@
 // One `codex app-server` process: JSON messages, one per line.
 import { spawn } from 'node:child_process';
+import { dirname } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { HostError } from './protocol.mjs';
 
@@ -7,6 +8,16 @@ const KILL_GRACE_MS = 1000;
 /** Page text only; anything else means that Codex did more than translate. */
 const ALLOWED_ITEMS = ['userMessage', 'agentMessage', 'reasoning'];
 const ACTIONS = /^(?:item\/(?:commandExecution|fileChange|mcpToolCall|autoApprovalReview|plan)|command|process|hook|mcpServer|windowsSandbox)\//;
+
+// Codex and whatever it starts are a process group of their own, so that a launcher never leaves the real program
+// behind. If this host is killed, Codex ends because its standard input closes.
+const groups = new Set();
+function signalGroup(pid, signal) {
+  try {
+    process.kill(-pid, signal);
+  } catch { /* nobody is left */ }
+}
+process.on('exit', () => groups.forEach((pid) => signalGroup(pid, 'SIGKILL')));
 
 export class CodexRpc {
   #child;
@@ -20,7 +31,13 @@ export class CodexRpc {
   constructor({ codexPath, args, cwd, env, onNotification = () => {}, allowed = ALLOWED_ITEMS }) {
     this.#onNotification = onNotification;
     this.#allowed = allowed;
-    this.#child = spawn(codexPath, args, { cwd, env, stdio: ['pipe', 'pipe', 'ignore'] });
+    this.#child = spawn(codexPath, args, { cwd, env, stdio: ['pipe', 'pipe', 'ignore'], detached: true });
+    const { pid } = this.#child;
+    if (pid !== undefined) groups.add(pid);
+    this.#child.once('exit', () => {
+      signalGroup(pid, 'SIGKILL'); // a child of it would keep the output open
+      groups.delete(pid);
+    });
     /** Resolves with the reason when the process is gone (or never started). */
     this.closed = new Promise((resolve) => {
       const end = (error) => {
@@ -69,9 +86,10 @@ export class CodexRpc {
   }
 
   kill() {
-    if (this.#child.pid === undefined || this.#child.exitCode !== null || this.#child.signalCode !== null) return;
-    this.#child.kill(this.#failure?.code === 'CODEX_STOPPED' ? 'SIGKILL' : 'SIGTERM');
-    const timer = setTimeout(() => this.#child.kill('SIGKILL'), KILL_GRACE_MS);
+    const { pid } = this.#child;
+    if (!groups.has(pid)) return;
+    signalGroup(pid, this.#failure?.code === 'CODEX_STOPPED' ? 'SIGKILL' : 'SIGTERM');
+    const timer = setTimeout(() => groups.has(pid) && signalGroup(pid, 'SIGKILL'), KILL_GRACE_MS);
     this.closed.then(() => clearTimeout(timer));
   }
 
@@ -112,9 +130,9 @@ export class CodexRpc {
   }
 }
 
-/** Only what Codex needs. No API key of the user can get in, so it cannot be used by mistake. */
+/** Only what Codex needs; Node is there for a launcher that npm installed. No API key of the user can get in, so it cannot be used by mistake. */
 export function codexEnv({ home, user }, extra = {}) {
-  const env = { HOME: user, PATH: '/usr/bin:/bin', CODEX_HOME: home, ...extra };
+  const env = { HOME: user, PATH: `${dirname(process.execPath)}:/usr/bin:/bin`, CODEX_HOME: home, ...extra };
   for (const key of ['LANG', 'TMPDIR', 'SSL_CERT_FILE', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'no_proxy']) {
     if (env[key] === undefined && process.env[key] !== undefined) env[key] = process.env[key];
   }

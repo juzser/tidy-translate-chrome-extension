@@ -36,7 +36,9 @@
         break;
       case 'config-changed':
         CTE.forgetConfig();
-        if (message.providerChanged) CTE.page.forgetAi();
+        if (!message.providerChanged) break;
+        CTE.page.providerChanged();
+        CTE.bubble.close(); // it names the provider before
         break;
     }
   });

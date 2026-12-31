@@ -191,7 +191,7 @@ export async function launch({ pages = {}, key = KEY, headless = true, colorSche
     },
     /** What the options page knows about a provider. */
     provider: async (id) => (await browser.ask({ type: 'state' })).providers.find((provider) => provider.id === id),
-    startPage: (page, options_ = {}) => browser.ask({ type: 'page-start', tabId: page.tabId, engine: 'google', target: 'es', ...options_ }),
+    startPage: async (page, options_ = {}) => browser.ask({ type: 'page-start', tabId: page.tabId, engine: 'google', provider: (await browser.ask({ type: 'state' })).settings.aiProvider, target: 'es', ...options_ }),
     restorePage: (page) => browser.ask({ type: 'page-restore', tabId: page.tabId }),
     async close() {
       await context.close();

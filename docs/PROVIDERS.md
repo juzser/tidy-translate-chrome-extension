@@ -15,14 +15,17 @@ translation) uses one provider out of six. Google Cloud Translation stays the fi
 ## Rules
 - Exactly one is active. One that is not set up cannot be switched on. The extension never switches by
   itself, above all not from a CLI to a paid key: when the active one fails or loses its key, it says so.
+- Every AI request of a page carries the id of the provider the user saw. If another one is active by then, the worker sends
+  nothing and answers `PROVIDER_CHANGED`. A switch also closes open bubbles and stops pages translated by the AI.
 - Names, menus, errors and the privacy text follow the active provider. Its mark is the letters "AI", nobody's logo.
 - Every rule of the Google key applies to each key: trusted storage only (`key:<id>`), never in a content script, URL,
   log or error. A key only goes to its own provider's host, in a header. A key with another service's
-  prefix is refused (`KEY_OTHER`), and an answer that repeats the key is thrown away.
+  prefix is refused (`KEY_OTHER`), and so are admin keys (`KEY_ADMIN`). Plain `sk-` keys of OpenAI and DeepSeek look
+  the same, which is said next to their fields. An answer that repeats the key is thrown away.
 - Same prompts, checks, errors, cancelling, timeout (60 s) and budget per tab for all.
 - API providers have their own monthly character count (`usage:<id>`) and limit (300,000 at first), counted before
-  sending: text plus context, and at least 500 per request, since the instructions cost something too. Refused
-  requests that are not billed are given back. The CLIs have no such limit; their plan has one.
+  sending: text plus context, and at least 500 per request, since the instructions cost something too. Characters
+  are given back only when the service refused the request itself, never after an answer has begun. The CLIs have no such limit; their plan has one.
 
 ## Parts
 - `extension/shared/providers.js`: names, links, and whether a provider is `api` or `host`.
@@ -74,9 +77,14 @@ So Codex is set up to have no tools at all, and each version has to prove it.
   each of about 65 forced calls (shell, patch, files, MCP, web, sub-agents) is refused, with no effect on test files, commands
   or a local address. Without a pass Codex is not used (`CODEX_UNSAFE`). The result is kept for that program (path,
   size, date, version) and these settings; there is no list of allowed versions. It takes 3-6 s.
+- **Which program**: npm installs a launcher and, in another package, the native program. The host runs the native one
+  directly, since an update leaves the launcher unchanged. Any other script (a version manager, for example) hides what it
+  starts, so it is checked again at every start of the host.
+- **Stopping**: Codex gets its own process group, and the whole group is stopped, also when the host ends. If the host is
+  killed, Codex ends because its input closes.
 - **In use** (`host/codex-rpc.mjs`): the process is killed and an error shown (`CODEX_STOPPED`) on any item other than a
   user message, answer or reasoning, on any question to the client, and if any MCP server is listed.
 - Page text is put into the thread with `thread/inject_items`, because Codex searches typed text for `$skill` names.
 - One thread of each kind is started ahead. Measured with 0.175.0 before the set-up had its own login: median 0.97 s per sentence,
   1.94 s without a thread ahead. `codex exec` needs over 3 s and always reads the user's `AGENTS.md`.
-- The check passed with codex-cli 0.175.0. A real translation with the separate login was not tried yet.
+- The check passed with codex-cli 0.175.0, as a single program and as installed by npm. A real translation with the separate login was not tried yet.

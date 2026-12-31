@@ -14,7 +14,7 @@ export const APIS = { 'claude-api': claude, 'gpt-api': gpt, 'gemini-api': gemini
 /** The instructions sent with each request cost something too, so a single word is not counted as five characters. */
 export const MIN_CHARS = 500;
 
-/** The service did no work, so nothing was billed. */
+/** With one of these as the answer to the request itself, the service did no work and bills nothing. In the middle of an answer it may have. */
 const UNBILLED = ['AI_BAD_KEY', 'AI_NO_CREDIT', 'AI_FORBIDDEN', 'AI_BROWSER_BLOCKED', 'AI_NO_MODEL', 'AI_RATE_LIMITED', 'AI_BAD_REQUEST'];
 
 const HOST_STATES = ['HOST_MISSING', 'HOST_FORBIDDEN', 'HOST_STOPPED', 'HOST_OUTDATED', 'CLAUDE_NOT_FOUND', 'CLAUDE_NOT_LOGGED_IN', 'CODEX_NOT_FOUND', 'CODEX_NOT_LOGGED_IN', 'CODEX_UNSAFE'];
@@ -51,9 +51,13 @@ export class Ai {
     return (await this.#settings.getKey(id).catch(() => null)) !== null;
   }
 
-  /** `text` or `batch`, to the active provider. */
+  /**
+   * `text` or `batch`, to the active provider. `options.provider`: the one the user saw when asking. If another
+   * one is active by now, that one gets nothing: it may be paid, or nobody the user wants to send this text to.
+   */
   async request(message, options = {}) {
     const provider = await this.active();
+    if (options.provider !== provider.id) throw new TranslateError('PROVIDER_CHANGED');
     return provider.via === 'host' ? this.askHost(provider, message, options) : this.#askApi(provider, message, options);
   }
 
@@ -106,7 +110,7 @@ export class Ai {
       try {
         return await askApi(APIS[id], message, { key, onDelta, signal, fetch: this.#fetch });
       } catch (error) {
-        if (UNBILLED.includes(error.code)) await this.#usages[id].refund(reservation);
+        if (error.isRefused && UNBILLED.includes(error.code)) await this.#usages[id].refund(reservation);
         throw error;
       }
     };

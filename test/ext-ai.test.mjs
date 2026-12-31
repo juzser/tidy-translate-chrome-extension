@@ -42,6 +42,7 @@ async function setup(id, ...modes) {
   const ai = new Ai({ settings, native, usages, hostState: host, version: '0.3.0', fetch: service.fetch });
   for (const name of IDS) await settings.setKey(AI_KEYS[name], name);
   await settings.update({ aiProvider: id });
+  ai.request = (message, options) => Ai.prototype.request.call(ai, message, { provider: id, ...options }); // what a page does
   return { ai, storage, settings, usages, host, native, ...service };
 }
 
@@ -178,6 +179,27 @@ test('a refused request is not counted, an unclear one is; a blank answer is ask
   assert.equal((await ai.request(batch)).segments.length, 2);
 });
 
+test('an error in the middle of an answer is counted, whatever its code: the service has worked', async () => {
+  for (const [id, error] of [['claude-api', { type: 'error', error: { type: 'rate_limit_error', message: 'x' } }], ['gemini-api', { event_type: 'error', error: { code: 'rate_limit_exceeded', message: 'x' } }]]) {
+    const { settings, native, usages, host } = await setup(id, 'ok');
+    const fetch = async () => new Response(`data: ${JSON.stringify(error)}\n\n`, { status: 200 });
+    const ai = new Ai({ settings, native, usages, hostState: host, version: '0.3.0', fetch });
+    await assert.rejects(ai.request(text(), { provider: id }), { code: 'AI_RATE_LIMITED' }, id);
+    assert.equal((await usages[id].get()).chars, MIN_CHARS, id);
+  }
+});
+
+test('a request for a provider that is no longer the active one goes nowhere', async () => {
+  const { ai, native, settings, requests, usages } = await setup('gpt-api', 'ok');
+  assert.equal((await ai.request(text(), { provider: 'gpt-api' })).target, 'es');
+  await settings.update({ aiProvider: 'claude-cli' });
+  await assert.rejects(ai.request(text(), { provider: 'gpt-api' }), { code: 'PROVIDER_CHANGED' });
+  await settings.update({ aiProvider: 'gpt-api' });
+  await assert.rejects(ai.request(text(), { provider: 'claude-cli' }), { code: 'PROVIDER_CHANGED' });
+  await assert.rejects(ai.request(text(), { provider: undefined }), { code: 'PROVIDER_CHANGED' }, 'nor without a name');
+  assert.deepEqual([requests.length, native.requests.length, (await usages['gpt-api'].get()).chars], [1, 0, MIN_CHARS]);
+});
+
 test('without a key nothing is sent; the test button uses the row it belongs to', async () => {
   const { ai, settings, requests } = await setup('claude-api', 'ok');
   assert.equal(await ai.isReady(providerOf('claude-api')), true);
@@ -233,6 +255,11 @@ test('keys: one per provider, refused in the wrong field, never without protecte
   for (const [key, id] of [[AI_KEYS['claude-api'], 'gpt-api'], [AI_KEYS['claude-api'], undefined], [AI_KEYS['gpt-api'], 'deepseek-api'], [AI_KEYS['deepseek-api'], 'gemini-api'], ['AIzaMockKey_12', 'claude-api']]) {
     await assert.rejects(settings.setKey(key, id), { code: 'KEY_OTHER' }, `${key} for ${id}`);
   }
+  for (const id of [undefined, ...IDS]) {
+    for (const key of ['sk-admin-Mock_12', 'sk-ant-admin01-Mock_1']) await assert.rejects(settings.setKey(key, id), { code: 'KEY_ADMIN' }, `${key} for ${id}`);
+    if (id !== 'gpt-api') await assert.rejects(settings.setKey('sk-svcacct-Mock_12', id), { code: 'KEY_OTHER' }, String(id));
+  }
+  await settings.setKey('sk-svcacct-Mock_12', 'gpt-api');
   await settings.deleteKey('gpt-api');
   assert.deepEqual(storage.data, {});
   const open = new Settings(new FakeStorage(), Promise.reject(new Error('no access level')));

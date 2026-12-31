@@ -83,7 +83,7 @@
         if (option) this.activate(Number(option.dataset.index), false);
       });
       // On a web page keys.js passes these events on instead.
-      for (const type of ['keydown', 'keyup']) this.button.addEventListener(type, (event) => this.handle(event));
+      this.button.addEventListener('keydown', (event) => this.handle(event));
       for (const type of ['keydown', 'input']) this.input.addEventListener(type, (event) => this.handle(event));
       this.onOutside = (event) => {
         const path = event.composedPath();
@@ -215,11 +215,15 @@
         return true;
       };
       if (!this.isOpen) {
-        // The focus arrives between the two halves of a Tab press.
-        if (type === 'keyup' && key === 'Tab') this.open();
-        else if (type === 'keydown' && ['ArrowDown', 'ArrowUp'].includes(key)) this.open();
-        else return false;
-        return use();
+        // Enter and Space press the button, which opens the list too.
+        if (type !== 'keydown' || event.metaKey || event.ctrlKey || event.altKey) return false;
+        if (['ArrowDown', 'ArrowUp'].includes(key)) {
+          this.open();
+          return use();
+        }
+        if (key.length !== 1 || key === ' ') return false;
+        this.open(); // the search field has the focus now, so the browser types the character there
+        return true;
       }
       if (type !== 'keydown' || isTyping) return true;
       const steps = { ArrowDown: this.active + 1, ArrowUp: this.active - 1, PageDown: this.active + PAGE, PageUp: this.active - PAGE, Home: 0, End: Infinity };

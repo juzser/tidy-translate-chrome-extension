@@ -308,9 +308,10 @@ test('AI: page segments, failures and kept code', async () => {
 });
 
 test('requests from content scripts are checked and copied', () => {
-  assert.deepEqual(Object.keys(cleanTextRequest({ text: 'a', engine: 'google', evil: 1 })), ['text', 'engine', 'source', 'target', 'context']);
-  for (const bad of [null, {}, { text: 5, engine: 'google' }, { text: 'a', engine: 'x' }, { text: '123', engine: 'google' }, { text: 'a', engine: 'google', target: '../x' }]) assert.throws(() => cleanTextRequest(bad), { code: 'BAD_REQUEST' });
+  assert.deepEqual(Object.keys(cleanTextRequest({ text: 'a', engine: 'google', evil: 1 })), ['text', 'engine', 'provider', 'source', 'target', 'context']);
+  for (const bad of [null, {}, { text: 5, engine: 'google' }, { text: 'a', engine: 'x' }, { text: 'a', engine: 'ai' }, { text: '123', engine: 'google' }, { text: 'a', engine: 'google', target: '../x' }]) assert.throws(() => cleanTextRequest(bad), { code: 'BAD_REQUEST' });
   assert.throws(() => cleanTextRequest({ text: 'a'.repeat(30_000), engine: 'google' }), { code: 'TOO_LONG' });
+  assert.equal(cleanTextRequest({ text: 'a', engine: 'ai', provider: 'gpt-api' }).provider, 'gpt-api');
   const good = { target: 'es', engine: 'google', segments: [{ id: 1, parts: ['a'] }] };
   assert.deepEqual(cleanSegmentsRequest(good).segments, [{ id: 1, parts: ['a'], keep: [], pre: false, paths: [[]], links: [] }]);
   const segment = (change) => ({ ...good, segments: [{ id: 1, parts: ['a'], ...change }] });

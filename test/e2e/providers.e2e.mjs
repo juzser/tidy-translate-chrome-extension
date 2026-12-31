@@ -150,6 +150,61 @@ test('page and paragraph with a service, and a new provider does not reuse the o
   await page.close();
 });
 
+test('an open bubble does not send to a provider that was switched on meanwhile', async () => {
+  const { mock } = browser;
+  await use('claude-api');
+  let page = await start();
+  await use('gpt-api');
+  await until(async () => await page.view.bubble() === null, 'the bubble that names Claude is closed');
+  await page.close();
+
+  // The message about the change is late, as in a tab that sleeps.
+  await use('claude-api');
+  page = await start();
+  await browser.options.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get('settings');
+    await chrome.storage.local.set({ settings: { ...settings, aiProvider: 'gpt-api' } });
+  });
+  const before = mock.ai.calls.length;
+  assert.equal((await page.view.bubble()).icon, 'Translate with Claude');
+  await browser.command('translate-selection', page);
+  const bubble = await state(page, (b) => b.problem, 'refused');
+  assert.deepEqual([bubble.problem, bubble.action], ['AI service changed', 'Translate with GPT']);
+  assert.equal(mock.ai.calls.length, before, 'nothing is sent');
+  await page.view.click('.problem button');
+  await state(page, (b) => b.text === ai(SENTENCE) && b.icon === 'Translated by GPT', 'asked for GPT');
+  assert.equal(mock.ai.calls.at(-1).id, 'gpt-api');
+  await page.close();
+});
+
+test('the same for a page, a new frame and the popup', async () => {
+  const { mock } = browser;
+  await use('claude-api');
+  const page = await browser.open('/article');
+  await browser.startPage(page, { engine: 'ai' });
+  await until(async () => await page.textContent('#p') === ai(SENTENCE), 'page');
+  await use('gpt-api');
+  await until(async () => (await page.view.status()).error?.code === 'PROVIDER_CHANGED', 'the page stops asking');
+  const before = mock.ai.calls.length;
+  await page.evaluate(() => { const p = document.createElement('p'); p.id = 'late'; p.textContent = 'Late words'; document.body.append(p); });
+  await sleep(500);
+  assert.equal(mock.ai.calls.length, before);
+  await assert.rejects(browser.startPage(page, { engine: 'ai', provider: 'claude-api' }), /PROVIDER_CHANGED/);
+  await assert.rejects(browser.startPage(page, { engine: 'ai', provider: undefined }), /PROVIDER_CHANGED/);
+  const popup = await browser.context.newPage();
+  await popup.addInitScript((tabId) => { chrome.tabs.query = async () => [{ id: tabId }]; }, page.tabId);
+  await popup.goto(`chrome-extension://${browser.id}/popup/popup.html`);
+  await popup.locator('#redo:enabled').waitFor();
+  assert.equal(await popup.textContent('#redo'), 'Retranslate with GPT');
+  await popup.click('#redo');
+  await until(async () => await page.textContent('#late') === ai('Late words'), 'with GPT');
+  assert.ok(mock.ai.calls.slice(before).every(({ id }) => id === 'gpt-api'));
+  await popup.close();
+  await page.close();
+  const answer = await (async () => { const other = await browser.open('/article'); const reply = await other.view.run(`async () => JSON.stringify(await chrome.runtime.sendMessage({ type: 'segments', engine: 'ai', provider: 'claude-api', target: 'es', segments: [{ id: 1, parts: ['Hello'] }] }))`); await other.close(); return reply; })();
+  assert.match(answer, /PROVIDER_CHANGED/);
+});
+
 test('failures: what is wrong, where to go, and never another provider', async () => {
   const { mock } = browser;
   await use('claude-api');

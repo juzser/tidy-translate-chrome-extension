@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { codexPaths } from './codex.mjs';
+import { codexPaths, codexProgram } from './codex.mjs';
 import { findProgram, isExecutable, rememberCodex } from './install.mjs';
 import { installPaths, isMain } from './paths.mjs';
 
@@ -18,7 +18,7 @@ export function codexLogin(args) {
   if (!codex || !isExecutable(codex)) throw new Error('the Codex CLI was not found; install it (https://developers.openai.com/codex/cli) or pass its path with --codex <path>');
   rememberCodex(paths.codex, codex);
   const { OPENAI_API_KEY: _, CODEX_API_KEY: __, ...env } = process.env; // the login is for the ChatGPT plan
-  const { status, error } = spawnSync(codex, ['login'], { stdio: 'inherit', env: { ...env, CODEX_HOME: codexPaths(paths.codex).home } });
+  const { status, error } = spawnSync(codexProgram(codex).path, ['login'], { stdio: 'inherit', env: { ...env, CODEX_HOME: codexPaths(paths.codex).home } });
   if (error || status !== 0) throw new Error('codex login did not finish');
   console.log('Done. Go back to the extension\'s settings and click "Check connection" under GPT.');
 }

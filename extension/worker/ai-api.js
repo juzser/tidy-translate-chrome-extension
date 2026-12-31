@@ -69,7 +69,7 @@ async function refusal(api, response) {
   const code = api.errorCode(response.status, typeof body === 'object' && body !== null ? body : {})
     ?? BY_STATUS[response.status] ?? (response.status >= 500 ? 'AI_SERVICE' : 'AI_BAD_REQUEST');
   const seconds = Number(response.headers.get('retry-after'));
-  return new TranslateError(code, code === 'AI_RATE_LIMITED' && seconds > 0 ? { retryAfterMs: Math.min(seconds, 3600) * 1000 } : {});
+  return new TranslateError(code, { isRefused: true, ...(code === 'AI_RATE_LIMITED' && seconds > 0 ? { retryAfterMs: Math.min(seconds, 3600) * 1000 } : {}) });
 }
 
 async function readAnswer(api, response, message, { key, onDelta, onUsage }) {

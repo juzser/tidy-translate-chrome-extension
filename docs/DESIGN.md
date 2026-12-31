@@ -205,12 +205,13 @@ one of the two configured, and say clearly what is missing.
   the content scripts and the service worker; only the worker knows which provider it is. The setting `autoClaude` became
   `autoAi` and its old value is still read. After a change of provider, pages forget the AI's earlier answers.
 - **Language picker** (`content/picker.js`, for the popover and the options page): a button that opens a list with a search
-  field. It finds English names, own names and codes, without case and accents. Names that start with the text come
+  field, on a click, Enter, Space, an arrow or a letter, but not when Tab only passes it. It finds English names, own names and codes, without case and accents. Names that start with the text come
   first, and the exact code before them. Without text: detect, primary and secondary, up to three languages chosen lately (codes only, in the
   trusted storage), then all. The list has a fixed height, so nothing jumps while typing.
 - **Keys typed in the bubble** must not reach the page. `content/keys.js` runs at `document_start`, so its listeners are
-  the first on `window`; it stops key, input, composition and focus events whose target is our host and hands
-  trusted ones to the bubble. Stopping focus events keeps a page's focus trap from taking the field away.
+  the first on `window`; it stops key, input, composition, clipboard, drag and focus events that belong to the bubble and hands
+  trusted ones to it. In a closed shadow root of the page our host is in no event path, so `CTE.isOwnEvent` asks whether the
+  focus, or what is under the pointer, is ours. Stopping focus events keeps a page's focus trap from taking the field away.
 - **The selection of the page** cannot stay while a text field has the focus: Chrome has one selection, and putting it
   back ends typing. So it is remembered, put back when the list closes, and the focus then goes to the button, which does not
   disturb it. The bubble stays open meanwhile.

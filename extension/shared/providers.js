@@ -8,10 +8,10 @@ export const PROVIDERS = [
   { id: 'claude-cli', name: 'Claude', title: 'Claude (CLI)', company: 'Anthropic', via: 'host', host: 'claude' },
   { id: 'claude-api', name: 'Claude', title: 'Claude (API key)', company: 'Anthropic', via: 'api', keyUrl: 'https://platform.claude.com/settings/keys' },
   { id: 'gpt-cli', name: 'GPT', title: 'GPT (Codex CLI)', company: 'OpenAI', via: 'host', host: 'gpt' },
-  { id: 'gpt-api', name: 'GPT', title: 'GPT (API key)', company: 'OpenAI', via: 'api', keyUrl: 'https://platform.openai.com/api-keys' },
+  { id: 'gpt-api', name: 'GPT', title: 'GPT (API key)', company: 'OpenAI', via: 'api', keyUrl: 'https://platform.openai.com/api-keys', keyNote: 'similarKeys' },
   { id: 'gemini-api', name: 'Gemini', title: 'Gemini (API key)', company: 'Google', via: 'api', keyUrl: 'https://aistudio.google.com/api-keys', note: 'geminiNote' },
   {
-    id: 'deepseek-api', name: 'DeepSeek', title: 'DeepSeek (API key)', company: 'DeepSeek', via: 'api', keyUrl: 'https://platform.deepseek.com/api_keys',
+    id: 'deepseek-api', name: 'DeepSeek', title: 'DeepSeek (API key)', company: 'DeepSeek', via: 'api', keyUrl: 'https://platform.deepseek.com/api_keys', keyNote: 'similarKeys',
     policyUrl: 'https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html',
   },
 ];

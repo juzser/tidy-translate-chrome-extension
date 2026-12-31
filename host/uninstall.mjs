@@ -5,7 +5,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, rmSync, rmdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { codexPaths } from './codex.mjs';
+import { codexPaths, codexProgram } from './codex.mjs';
+import { codexEnv } from './codex-rpc.mjs';
 import { HOST_NAME, RUNTIME_FILES, installPaths, isMain } from './paths.mjs';
 
 /** Only empty directories are removed, so nothing unknown is deleted. Returns whether it is gone. */
@@ -38,10 +39,12 @@ function removeCodex(dir) {
   try {
     const { path } = JSON.parse(readFileSync(where, 'utf8'));
     if (existsSync(home) && readdirSync(home).length > 0) {
-      const { status } = spawnSync(path, ['logout'], { env: { HOME: user, PATH: '/usr/bin:/bin', CODEX_HOME: home }, stdio: 'ignore', timeout: 20_000 });
+      const { status } = spawnSync(codexProgram(path).path, ['logout'], { env: codexEnv({ home, user }), stdio: 'ignore', timeout: 20_000 });
       console.log(status === 0 ? 'Logged Codex out of the folder this extension used. Your own Codex login is unchanged.' : 'Codex could not be logged out of the folder this extension used.');
     }
-  } catch { /* never set up */ }
+  } catch {
+    if (existsSync(home) && readdirSync(home).length > 0) console.log('Codex was not found, so it could not be logged out of the folder this extension used.');
+  }
   for (const file of [catalog, where, checked]) rmSync(file, { force: true });
   [cwd, user, home].forEach(removeIfEmpty);
   return removeIfEmpty(dir);

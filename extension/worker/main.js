@@ -4,7 +4,7 @@ import { PROVIDERS, providerOf } from '../shared/providers.js';
 import { Ai } from './ai.js';
 import { Budget, Cooldown, Limiter, Pacer } from './flow.js';
 import { NativeClient } from './native.js';
-import { RecentLanguages, Settings, Usage, aiLimitOf } from './store.js';
+import { RecentLanguages, Settings, Usage, aiLimitOf, createLock } from './store.js';
 import { Updates } from './update.js';
 import { Translator, cleanSegmentsRequest, cleanTextRequest } from './translator.js';
 
@@ -74,7 +74,13 @@ const pageState = async (tabId) => {
 };
 const openOptions = (hash = '') => chrome.tabs.create({ url: chrome.runtime.getURL(`options/options.html${hash}`) });
 
-async function startPage(tabId, { engine = 'google', target } = {}) {
+/** The provider the user saw, for a page or a menu, has to be the active one still. */
+async function requireActive(provider) {
+  if ((await ai.active()).id !== provider) throw new TranslateError('PROVIDER_CHANGED');
+}
+
+async function startPage(tabId, { engine = 'google', provider, target } = {}) {
+  if (engine === 'ai') await requireActive(provider);
   if (engine === 'google') {
     try {
       if (!(await settings.getKey())) return void (await openOptions('#key'));
@@ -84,7 +90,7 @@ async function startPage(tabId, { engine = 'google', target } = {}) {
   }
   await budget.renew(tabId);
   await setBadge(tabId, null);
-  await sendToTab(tabId, { type: 'page-start', engine, target: isLanguage(target) ? target : (await settings.get()).primary });
+  await sendToTab(tabId, { type: 'page-start', engine, provider, target: isLanguage(target) ? target : (await settings.get()).primary });
 }
 
 /** After a pause: the user wants this page to go on, in all its frames. */
@@ -94,10 +100,10 @@ async function continuePage(tabId) {
   await sendToTab(tabId, { type: 'page-continue' });
 }
 
-async function translateParagraph(tabId, frameId) {
+async function translateParagraph(tabId, frameId, provider) {
   if (await budget.isPaused(tabId)) await continuePage(tabId);
   else await budget.renew(tabId);
-  await sendToTab(tabId, { type: 'paragraph', engine: 'ai', target: (await settings.get()).primary }, { frameId });
+  await sendToTab(tabId, { type: 'paragraph', engine: 'ai', provider, target: (await settings.get()).primary }, { frameId });
 }
 
 async function restorePage(tabId) {
@@ -196,7 +202,7 @@ const fromContent = {
   /** A new iframe appeared on a translated page: the top frame knows what is going on. */
   async 'frame-added'(message, sender) {
     const state = await pageState(sender.tab.id);
-    if (state?.active && !state.error) await sendToTab(sender.tab.id, { type: 'page-start', engine: state.engine, target: state.target });
+    if (state?.active && !state.error) await sendToTab(sender.tab.id, { type: 'page-start', engine: state.engine, provider: state.provider, target: state.target });
   },
   /** The bubble is about to need the AI: a CLI takes a moment to start. */
   async warm() {
@@ -242,7 +248,7 @@ const fromOwnPages = {
     await showUpdateBadge();
   },
   'page-state': ({ tabId }) => pageState(tabId),
-  'page-start': ({ tabId, engine, target }) => startPage(tabId, { engine: engine === 'ai' ? 'ai' : 'google', target }),
+  'page-start': ({ tabId, engine, provider, target }) => startPage(tabId, { engine: engine === 'ai' ? 'ai' : 'google', provider, target }),
   'page-continue': ({ tabId }) => continuePage(tabId),
   'page-restore': ({ tabId }) => restorePage(tabId),
 };
@@ -288,17 +294,18 @@ chrome.runtime.onConnect.addListener((port) => {
 
 // ---- Menu and keyboard ----
 
-async function createMenus() {
-  const { name } = await ai.active();
+const menuLock = createLock(); // two rebuilds at once would leave the entries of both
+const createMenus = () => menuLock(async () => {
+  const { id: provider, name } = await ai.active();
   await chrome.contextMenus.removeAll();
   const add = (id, contexts) => chrome.contextMenus.create({
-    id, contexts, title: chrome.i18n.getMessage(`menu_${id}`, [name]), documentUrlPatterns: ['http://*/*', 'https://*/*', 'file:///*'],
+    id: id.endsWith('Ai') ? `${id}:${provider}` : id, contexts, title: chrome.i18n.getMessage(`menu_${id}`, [name]), documentUrlPatterns: ['http://*/*', 'https://*/*', 'file:///*'],
   }, () => void chrome.runtime.lastError);
   add('selection', ['selection']);
   add('selectionAi', ['selection']);
   add('page', ['page', 'link', 'image', 'selection']);
   add('paragraphAi', ['page', 'link', 'selection']);
-}
+});
 
 /** Chrome runs content scripts only in pages that are loaded afterwards, so open tabs get them here. */
 async function injectIntoOpenTabs() {
@@ -322,9 +329,11 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
 
 chrome.contextMenus.onClicked.addListener(async ({ menuItemId, frameId }, tab) => {
   if (!tab?.id) return;
-  if (menuItemId === 'page') await togglePage(tab.id);
-  else if (menuItemId === 'paragraphAi') await translateParagraph(tab.id, frameId);
-  else await sendToTab(tab.id, { type: 'selection', engine: menuItemId === 'selectionAi' ? 'ai' : 'google' }, { frameId });
+  if (menuItemId === 'page') return togglePage(tab.id);
+  const [item, provider] = menuItemId.split(':'); // the provider its title named
+  if (provider && (await ai.active()).id !== provider) return; // changed at this very moment; the menu is being renamed
+  if (item === 'paragraphAi') await translateParagraph(tab.id, frameId, provider);
+  else await sendToTab(tab.id, { type: 'selection', engine: provider ? 'ai' : 'google' }, { frameId });
 });
 
 chrome.commands.onCommand.addListener(async (command, tab) => {

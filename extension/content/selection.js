@@ -28,7 +28,7 @@
   /** `{ text, parent, anchor(), context() }` or null. */
   function read() {
     const field = focusedElement();
-    if (document.activeElement !== CTE.uiHost && isField(field)) {
+    if (!CTE.bubble.hasFocus() && isField(field)) {
       const { value, selectionStart: start, selectionEnd: end } = field;
       if (start === end) return null;
       return {
@@ -89,15 +89,14 @@
     }, delay);
   }
 
-  const isInside = (event) => CTE.uiHost !== undefined && event.composedPath().includes(CTE.uiHost);
+  const isInside = (event) => CTE.isOwnEvent(event);
   const listen = (type, listener) => addEventListener(type, (event) => event.isTrusted && listener(event), { capture: true, passive: type !== 'keydown', signal: CTE.life.signal });
 
   let isPressed = false;
   let lastAction = -Infinity; // the last thing the user did here with the mouse or the keyboard
 
   function notePointer(event) {
-    const target = event.composedPath()[0];
-    pointer = { x: event.clientX, y: event.clientY, root: target.getRootNode?.() ?? document };
+    pointer = { x: event.clientX, y: event.clientY, root: CTE.elementAt(event).getRootNode?.() ?? document };
     lastAction = performance.now();
   }
 
@@ -150,5 +149,5 @@
     if (!CTE.bubble.onEvent(event) && event.type === 'keydown') onKeydown(event);
   };
 
-  CTE.selection = { translate };
+  CTE.selection = { translate, current: currentSelection, focused: focusedElement };
 })();

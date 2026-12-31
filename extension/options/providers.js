@@ -71,7 +71,7 @@ export function createProviders(box, t, { save, refresh }) {
 
   // ---- A service with a key ----
 
-  function keySetUp({ id, name, company, title, keyUrl, policyUrl, note }) {
+  function keySetUp({ id, name, company, title, keyUrl, policyUrl, note, keyNote }) {
     const outcome = result();
     const current = make('p', { className: 'current', hidden: true });
     const input = make('input', { type: 'password', autocomplete: 'off', spellcheck: false, autocapitalize: 'off', id: `key-${id}` });
@@ -123,6 +123,7 @@ export function createProviders(box, t, { save, refresh }) {
     return {
       element: make('div', {},
         make('p', { className: 'hint', textContent: t('aiKeyIntro', company) }), form, current,
+        ...(keyNote ? [make('p', { className: 'hint', textContent: t(keyNote) })] : []),
         make('div', { className: 'row' }, testButton, deleteButton), outcome,
         ...(note ? [make('p', { className: 'hint note', textContent: t(note) })] : []),
         make('p', { className: 'links' }, link('linkConsole', keyUrl), ...(policyUrl ? [link('linkPolicy', policyUrl, name)] : [])),

@@ -91,6 +91,33 @@
     root.lang = 'en';
   }
 
+  /** Whether the focus is in the bubble. `document.activeElement` does not tell when our host is in a shadow root of the page. */
+  const hasFocus = () => Boolean(root?.getRootNode().activeElement);
+
+  /** What is under the pointer, also in closed shadow roots of the page, which `composedPath` leaves out. */
+  CTE.elementAt = (event) => {
+    let element = event.composedPath()[0];
+    while (element instanceof HTMLElement && element !== CTE.uiHost) {
+      const inner = chrome.dom.openOrClosedShadowRoot(element)?.elementFromPoint(event.clientX, event.clientY);
+      if (!inner || inner === element || inner.getRootNode() === element.getRootNode()) break;
+      element = inner;
+    }
+    return element;
+  };
+
+  let hadFocus = false;
+  /** Whether something happened in the bubble. The host is in the path, except when it is in a closed shadow root of the page. */
+  CTE.isOwnEvent = (event) => {
+    if (!CTE.uiHost) return false;
+    const { type } = event;
+    if (event.isTrusted && type.startsWith('focusin')) hadFocus = hasFocus();
+    if (event.composedPath().includes(CTE.uiHost)) return true;
+    if (!event.isTrusted || event.composedPath()[0] === window) return false; // the page's own, or the window itself
+    if ('clientX' in event) return CTE.elementAt(event) === CTE.uiHost;
+    // Everything else goes to what has the focus.
+    return hasFocus() || (['blur', 'focusout'].includes(type) && hadFocus);
+  };
+
   function unmountIfEmpty() {
     if (root?.childElementCount === 0) CTE.uiHost.remove();
   }
@@ -295,7 +322,7 @@
         delete this.runs[engine];
         this.onError(engine, { code: chrome.runtime?.id ? 'DISCONNECTED' : 'RELOAD_PAGE' }, { attempt, isAsked });
       });
-      port.postMessage({ ...this.request, engine, automatic: engine === AI && this.isAutomatic && !isAsked });
+      port.postMessage({ ...this.request, engine, ...(engine === AI ? { provider: config.ai.id } : {}), automatic: engine === AI && this.isAutomatic && !isAsked });
     }
 
     onResult(engine, result) {
@@ -306,7 +333,14 @@
       } else if (!this.results[this.engine]) this.showResult(result);
     }
 
-    onError(engine, error, { attempt, isAsked }) {
+    onError(engine, error, { attempt, isAsked, isRenamed = false }) {
+      if (error.code === 'PROVIDER_CHANGED' && !isRenamed) {
+        CTE.forgetConfig();
+        prepare().catch(() => {}).then(() => {
+          if (bubble === this && !this.runs[engine]) this.onError(engine, error, { attempt, isAsked, isRenamed: true });
+        });
+        return;
+      }
       if (engine !== this.engine && this.results[this.engine]) return; // nobody waits for it; useGoogle asks again
       // Chrome may stop the service worker at any time; asking once more starts it again.
       if (error.code === 'DISCONNECTED' && attempt === 0) return this.start(engine, { attempt: 1, isAsked });
@@ -386,7 +420,8 @@
       const press = (text, onclick) => el('button', { text, onclick });
       const settings = (section, text) => press(text, () => CTE.ask({ type: 'open-options', section }).catch(() => {}));
       let action = press(t('retry'), () => this.translate({ isAsked: true }));
-      if (code === 'NO_KEY') action = settings('key', t('addKey'));
+      if (code === 'PROVIDER_CHANGED') action = press(t('withAi', config.ai.name), () => this.translate({ isAsked: true }));
+      else if (code === 'NO_KEY') action = settings('key', t('addKey'));
       else if (['BAD_KEY', 'KEY_RESTRICTED', 'API_DISABLED', 'BILLING', 'FORBIDDEN', 'LIMIT_REACHED'].includes(code)) action = settings('key', t('openSettings'));
       else if (['HOST_MISSING', 'HOST_FORBIDDEN', 'HOST_OUTDATED', 'CLAUDE_NOT_FOUND', 'CODEX_NOT_FOUND', 'CODEX_NOT_LOGGED_IN', 'CODEX_UNSAFE', 'AI_NO_KEY'].includes(code)) action = settings('ai', t('setUp'));
       else if (['AI_BAD_KEY', 'AI_NO_CREDIT', 'AI_FORBIDDEN', 'AI_BROWSER_BLOCKED', 'AI_NO_MODEL', 'AI_LIMIT_REACHED'].includes(code)) action = settings('ai', t('openSettings'));
@@ -477,12 +512,13 @@
 
     /** A text field that gets the focus takes the page's selection away, so it is put back when the list closes. */
     keepSelection() {
-      if (document.activeElement !== CTE.uiHost) this.returnFocus = document.activeElement;
-      const { anchorNode, anchorOffset, focusNode, focusOffset, isCollapsed } = document.getSelection();
-      this.restoreSelection = isCollapsed || !anchorNode ? null : () => {
+      if (!hasFocus()) this.returnFocus = CTE.selection.focused();
+      const selection = CTE.selection.current();
+      const { anchorNode, anchorOffset, focusNode, focusOffset } = selection ?? {};
+      this.restoreSelection = !anchorNode ? null : () => {
         if (!anchorNode.isConnected || !focusNode.isConnected) return;
         try {
-          document.getSelection().setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+          selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
         } catch { /* the page changed this text meanwhile */ }
       };
     }
@@ -576,15 +612,19 @@
     }
   }
 
+  let copying = null; // keys.js stops the event when the focus is on our button
+
   function copyWithoutPermission(text) {
     const onCopy = (event) => {
       event.clipboardData.setData('text/plain', text);
       event.preventDefault();
       event.stopImmediatePropagation();
     };
+    copying = onCopy;
     addEventListener('copy', onCopy, true);
     document.execCommand('copy');
     removeEventListener('copy', onCopy, true);
+    copying = null;
   }
 
   let bubble = null;
@@ -618,6 +658,7 @@
 
   /** An event in the bubble, from keys.js. Returns whether a language picker used it. */
   function onEvent(event) {
+    if (event.type === 'copy') copying?.(event);
     const focused = root.getRootNode().activeElement;
     const picker = bubble?.list ?? (bubble?.panel && Object.values(bubble.pickers).find(({ button: one }) => one === focused));
     return ['keydown', 'keyup', 'input'].includes(event.type) && Boolean(picker?.handle(event));
@@ -625,8 +666,8 @@
 
   /** After the shortcut, Tab leads into the bubble; it never takes the focus by itself. */
   function enter() {
-    if (!bubble?.keyboard || document.activeElement === CTE.uiHost) return false;
-    bubble.returnFocus = document.activeElement;
+    if (!bubble?.keyboard || hasFocus()) return false;
+    bubble.returnFocus = CTE.selection.focused();
     bubble.more.focus();
     return true;
   }
@@ -638,5 +679,5 @@
     else placeButton();
   }, { signal: CTE.life.signal });
 
-  CTE.bubble = { open, close, back, enter, onEvent, useAi: () => bubble?.useAi(), isOpen: () => bubble !== null, showIcon, hideIcon, hasIcon: () => button !== undefined };
+  CTE.bubble = { open, close, back, enter, onEvent, hasFocus, useAi: () => bubble?.useAi(), isOpen: () => bubble !== null, showIcon, hideIcon, hasIcon: () => button !== undefined };
 })();

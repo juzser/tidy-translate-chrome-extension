@@ -51,13 +51,13 @@ export class Translator {
   // ---- Selected text ----
 
   /** Returns `{ text, detected, target, engine }`. */
-  async text({ text, engine, source, target, context }, { onDelta, signal } = {}) {
+  async text({ text, engine, provider, source, target, context }, { onDelta, signal } = {}) {
     const { primary, secondary } = await this.#settings.get();
     const forced = target ?? (source && targetFor(source, { primary, secondary }));
     if (forced && forced === source) throw new TranslateError('SAME_LANGUAGE');
     if (engine === 'ai') {
       if (text.length > AI_LIMITS.textChars) throw new TranslateError('TOO_LONG');
-      const reply = await this.#ai.request({ type: 'text', text, primary, secondary, source, target: forced, context }, { onDelta, signal });
+      const reply = await this.#ai.request({ type: 'text', text, primary, secondary, source, target: forced, context }, { provider, onDelta, signal });
       return { text: reply.text, detected: normalizeLanguage(reply.detected), target: reply.target, engine };
     }
     const translateTo = async (to, from) => {
@@ -78,7 +78,7 @@ export class Translator {
    * After an error the finished segments are still returned, next to `error`.
    * `budget` is asked before anything is sent; it limits what a page can cause by itself.
    */
-  async segments({ segments, target, source, engine, title }, { urgent = false, signal, budget } = {}) {
+  async segments({ segments, target, source, engine, provider, title }, { urgent = false, signal, budget } = {}) {
     const results = new Map();
     const failures = [];
     const run = engine === 'ai' ? this.#aiGroup : this.#googleGroup;
@@ -87,7 +87,7 @@ export class Translator {
       : [(segment) => encodeSegment(segment).length, GOOGLE_LIMITS.chars, GOOGLE_LIMITS.strings];
     await Promise.all(pack(segments, ...limits).map(async (group) => {
       try {
-        const translated = await run.call(this, group, { target, source, title, urgent, signal, budget });
+        const translated = await run.call(this, group, { target, source, provider, title, urgent, signal, budget });
         group.forEach(({ id }, index) => results.set(id, { ...translated[index], id }));
       } catch (error) {
         failures.push(error instanceof TranslateError ? error : new TranslateError('INTERNAL'));
@@ -196,11 +196,11 @@ export class Translator {
   }
 
   async #aiGroup(segments, options) {
-    const { target, title, signal, budget } = options;
+    const { target, title, provider, signal, budget } = options;
     const fits = (segment) => sizeOf(segment) <= AI_LIMITS.chars && segment.parts.length <= AI_LIMITS.parts;
     const ask = async (list) => {
       await budget?.spend('ai', list.reduce((sum, segment) => sum + sizeOf(segment), 0));
-      const reply = await this.#ai.request({ type: 'batch', target, segments: list.map(({ parts }, id) => ({ id, parts })), context: { title: String(title ?? '').slice(0, 300) } }, { signal });
+      const reply = await this.#ai.request({ type: 'batch', target, segments: list.map(({ parts }, id) => ({ id, parts })), context: { title: String(title ?? '').slice(0, 300) } }, { provider, signal });
       return new Map(reply.segments.map(({ id, parts }) => [id, parts]));
     };
     const answers = new Map();
@@ -239,19 +239,22 @@ const ensure = (condition) => {
   if (!condition) throw new TranslateError('BAD_REQUEST');
 };
 const isEngine = (engine) => engine === 'google' || engine === 'ai';
+/** Every request for the AI names the provider that the user saw. */
+const isAsker = ({ engine, provider }) => isEngine(engine) && (engine === 'google' || typeof provider === 'string');
+const providerIn = ({ engine, provider }) => (engine === 'ai' ? provider : undefined);
 
 /** Copies only known, valid fields; content scripts share a process with untrusted pages. */
 export function cleanTextRequest(raw) {
-  ensure(raw && typeof raw.text === 'string' && HAS_LETTER.test(raw.text) && isEngine(raw.engine));
+  ensure(raw && typeof raw.text === 'string' && HAS_LETTER.test(raw.text) && isAsker(raw));
   if (raw.text.length > MAX_TEXT_CHARS) throw new TranslateError('TOO_LONG');
   for (const name of ['source', 'target']) ensure(raw[name] === undefined || isLanguage(raw[name]));
   ensure(raw.context === undefined || typeof raw.context === 'string');
-  return { text: raw.text, engine: raw.engine, source: raw.source, target: raw.target, context: raw.context?.slice(0, AI_LIMITS.contextChars) };
+  return { text: raw.text, engine: raw.engine, provider: providerIn(raw), source: raw.source, target: raw.target, context: raw.context?.slice(0, AI_LIMITS.contextChars) };
 }
 
 export function cleanSegmentsRequest(raw) {
   ensure(raw && Array.isArray(raw.segments) && raw.segments.length > 0 && raw.segments.length <= MAX_SEGMENTS);
-  ensure(isLanguage(raw.target) && isEngine(raw.engine));
+  ensure(isLanguage(raw.target) && isAsker(raw));
   let chars = 0;
   const ids = new Set();
   const segments = raw.segments.map((segment) => {
@@ -270,5 +273,5 @@ export function cleanSegmentsRequest(raw) {
     return { id: segment.id, parts: segment.parts, keep, pre: segment.pre === true, paths, links };
   });
   ensure(chars <= MAX_BATCH_CHARS);
-  return { segments, target: raw.target, engine: raw.engine, title: typeof raw.title === 'string' ? raw.title : '' };
+  return { segments, target: raw.target, engine: raw.engine, provider: providerIn(raw), title: typeof raw.title === 'string' ? raw.title : '' };
 }

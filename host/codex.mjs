@@ -2,8 +2,9 @@
 // its own does all requests, each in a new thread that is not saved. Nothing is sent before
 // this very version of Codex has passed codex-check.mjs.
 import { execFileSync } from 'node:child_process';
-import { accessSync, constants, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { accessSync, closeSync, constants, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { checkCodex, checkVersion } from './codex-check.mjs';
 import { CATALOG, CODEX_MODEL, TURN_TEXT, codexArgs, injectedItem, threadParams } from './codex-config.mjs';
 import { CodexRpc, codexEnv } from './codex-rpc.mjs';
@@ -26,13 +27,41 @@ const readJson = (path) => {
   }
 };
 
-/** The program behind the link, and what tells it apart from every other version. */
-function identify(path) {
+/** npm installs a launcher for Node, and the native program in a package for the platform. Returns that program, or null for another kind of file. */
+function nativeOf(launcher) {
+  const about = readJson(join(dirname(launcher), '..', 'package.json'));
+  if (about?.name !== '@openai/codex') return null;
+  let root = join(dirname(launcher), '..');
+  try {
+    root = dirname(createRequire(launcher).resolve(`@openai/codex-${process.platform}-${process.arch}/package.json`));
+  } catch { /* older versions carry it themselves */ }
+  const vendor = join(root, 'vendor');
+  const [target, ...others] = readdirSync(vendor).filter((name) => !name.startsWith('.'));
+  if (!target || others.length > 0) throw new Error('unknown layout');
+  return { path: realpathSync(join(vendor, target, 'bin', 'codex')), version: `${about.version} ${readJson(join(root, 'package.json'))?.version}` };
+}
+
+function isScript(path) {
+  const start = Buffer.alloc(2);
+  const file = openSync(path, 'r');
+  readSync(file, start, 0, 2, 0);
+  closeSync(file);
+  return start.toString() === '#!';
+}
+
+/**
+ * The program that is really run, and what tells it apart from every other version. A launcher from npm is
+ * left out: it stays the same when an update replaces the native program. What any other script starts is
+ * unknown (`isScript`), so it is checked at every start.
+ */
+export function codexProgram(path) {
   try {
     const real = realpathSync(path);
-    accessSync(real, constants.X_OK);
-    const { size, mtimeMs } = statSync(real);
-    return { path: real, size, mtimeMs };
+    const native = nativeOf(real);
+    const program = native?.path ?? real;
+    accessSync(program, constants.X_OK);
+    const { size, mtimeMs, ctimeMs } = statSync(program);
+    return { path: program, size, mtimeMs, ctimeMs, version: native?.version ?? null, isScript: !native && isScript(program) };
   } catch {
     throw new HostError('CODEX_NOT_FOUND', 'the Codex CLI was not found');
   }
@@ -63,10 +92,14 @@ export class Codex {
   /** The program the installer or `codex-login` found. */
   get isInstalled() {
     try {
-      return Boolean(identify(readJson(this.#paths.where)?.path));
+      return Boolean(this.#program());
     } catch {
       return false;
     }
+  }
+
+  #program() {
+    return codexProgram(readJson(this.#paths.where)?.path);
   }
 
   /** Resolves once requests can be answered; rejects with the reason why they cannot. */
@@ -121,7 +154,7 @@ export class Codex {
   }
 
   async #connect(onEnd) {
-    const binary = identify(readJson(this.#paths.where)?.path);
+    const binary = this.#program();
     makeCodexFolders(this.#paths);
     writeFileSync(this.#paths.catalog, JSON.stringify(CATALOG));
     await this.#requireChecked(binary);
@@ -155,11 +188,11 @@ export class Codex {
       throw new HostError('CODEX_NOT_FOUND', 'the Codex CLI could not be started');
     }
     const subject = JSON.stringify([binary, version, checkVersion()]);
-    const known = readJson(this.#paths.checked);
+    const known = binary.isScript ? null : readJson(this.#paths.checked);
     let passed = known?.subject === subject && known.passed === true;
     if (!passed) {
       const reason = await this.#check({ codexPath: binary.path, catalogPath: this.#paths.catalog, version: this.#version, instructions: SYSTEM_PROMPTS.text });
-      passed = reason === null && JSON.stringify(identify(binary.path)) === JSON.stringify(binary);
+      passed = reason === null && JSON.stringify(this.#program()) === JSON.stringify(binary);
       writeFileSync(this.#paths.checked, JSON.stringify({ subject, passed, reason }, null, 2) + '\n');
     }
     if (!passed) throw new HostError('CODEX_UNSAFE', 'this Codex version has not passed the safety check');

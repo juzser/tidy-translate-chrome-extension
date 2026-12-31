@@ -721,5 +721,20 @@
   },
   "error_KEY_OTHER": {
     "message": "This key belongs to another service. Paste it in the field of that service."
+  },
+  "similarKeys": {
+    "message": "Keys of OpenAI and DeepSeek can look the same. Check that this one is from this service: “Test key” sends it there."
+  },
+  "short_KEY_ADMIN": {
+    "message": "This is an admin key"
+  },
+  "error_KEY_ADMIN": {
+    "message": "This is an admin key. It can manage your whole organization, which is far too much for translating. Create a normal API key instead."
+  },
+  "short_PROVIDER_CHANGED": {
+    "message": "AI service changed"
+  },
+  "error_PROVIDER_CHANGED": {
+    "message": "You switched to $1 in the meantime, so nothing was sent. Start again to use $1."
   }
 }
