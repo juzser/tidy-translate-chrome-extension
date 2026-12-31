@@ -47,20 +47,20 @@ test('the same or an older version, a draft, a prerelease and a malformed tag gi
   }
 });
 
-test('every five days, also after the worker was restarted and after a failure', async () => {
+test('every two weeks, also after the worker was restarted and after a failure', async () => {
   const world = setup({ answer: async () => { throw new TypeError('offline'); } });
   await world.updates.scheduled();
   await world.create().scheduled();
   assert.equal(world.requests.length, 1);
-  world.clock.now += 5 * DAY_MS - 1;
+  world.clock.now += 14 * DAY_MS - 1;
   await world.create().scheduled();
-  assert.equal(world.requests.length, 1, 'not before five days have passed');
+  assert.equal(world.requests.length, 1, 'not before two weeks have passed');
   world.clock.now += 1;
   world.answer = release('v0.3.0');
   await world.create().scheduled();
   assert.equal(world.requests.length, 2);
   assert.equal((await world.create().notice()).version, '0.3.0');
-  world.clock.now += 5 * DAY_MS;
+  world.clock.now += 14 * DAY_MS;
   world.answer = async () => new Response('', { status: 403 });
   await world.create().scheduled();
   assert.equal((await world.create().notice()).version, '0.3.0', 'a failure keeps what is known');
@@ -85,12 +85,12 @@ test('a dismissed version stays away until "Check now" or a newer one', async ()
   await world.updates.scheduled();
   await world.updates.dismiss('0.3.0');
   assert.equal(await world.create().notice(), null);
-  world.clock.now += 5 * DAY_MS;
+  world.clock.now += 14 * DAY_MS;
   await world.updates.scheduled();
   assert.equal(await world.updates.notice(), null);
   assert.equal((await world.updates.check({ again: true })).version, '0.3.0');
   await world.updates.dismiss('0.3.0');
-  world.clock.now += 5 * DAY_MS;
+  world.clock.now += 14 * DAY_MS;
   world.answer = release('v0.4.0');
   await world.updates.scheduled();
   assert.equal((await world.updates.notice()).version, '0.4.0');

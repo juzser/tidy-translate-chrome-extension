@@ -413,6 +413,22 @@ test('native: streams, answers by id, and closes the idle port', async () => {
   assert.equal(ports.length, 2);
 });
 
+test('native: a restart closes the port, but never under a running request', async () => {
+  const { client, ports } = fakePorts((port, { id, type }) => type === 'text' && port.reply({ id, type: 'done' }));
+  assert.equal(client.restart(), true);
+  await client.request({ type: 'text' });
+  assert.equal(client.restart(), true);
+  assert.equal(ports[0].closed, true);
+  await client.request({ type: 'text' });
+  assert.equal(ports.length, 2);
+  const abort = new AbortController();
+  const waiting = client.request({ type: 'batch' }, { signal: abort.signal });
+  assert.equal(client.restart(), false);
+  assert.equal(ports[1].closed, false);
+  abort.abort();
+  await assert.rejects(waiting, { code: 'CANCELLED' });
+});
+
 test('native: a crashed host is started again once, a missing one is reported', async () => {
   const crash = fakePorts((port, { id }, count) => (count === 1 ? port.drop('Native host has exited.') : port.reply({ id, type: 'done', ok: true })));
   assert.equal((await crash.client.request({ type: 'text' })).ok, true);

@@ -276,7 +276,7 @@
     "message": "Privacy"
   },
   "privacyText": {
-    "message": "Nothing is sent until you ask for a translation. With a Google key, the text you translate goes to Google. If you translate with AI, turn on automatic translation with AI, or have no Google key, it goes to the AI service you chose, now $1 from $2, along with the text around a selection or the title of the page. Translations are not stored. If the update check is on, the extension asks GitHub every 5 days for the latest version number, without any information about you or the pages you visit."
+    "message": "Nothing is sent until you ask for a translation. With a Google key, the text you translate goes to Google. If you translate with AI, turn on automatic translation with AI, or have no Google key, it goes to the AI service you chose, now $1 from $2, along with the text around a selection or the title of the page. Translations are not stored. If the update check is on, the extension asks GitHub every 2 weeks for the latest version number, without any information about you or the pages you visit."
   },
   "saved": {
     "message": "Saved"
@@ -465,7 +465,7 @@
     "message": "Updates"
   },
   "checkUpdatesLabel": {
-    "message": "Check for updates every 5 days"
+    "message": "Check for updates every 2 weeks"
   },
   "versionNow": {
     "message": "You have version $1"

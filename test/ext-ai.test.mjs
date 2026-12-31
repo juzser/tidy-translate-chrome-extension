@@ -38,7 +38,7 @@ async function setup(id, ...modes) {
   const service = serve(id, ...modes);
   const usages = Object.fromEntries(IDS.map((name) => [name, new Usage(storage, undefined, name)]));
   const host = { state: undefined, get: async () => host.state, set: async (name, state) => { host.state = state; host.name = name; } };
-  const native = { requests: [], reply: async () => ({ text: 'Hola', detected: 'en', target: 'es' }), async request(message) { this.requests.push(message); return this.reply(message); } };
+  const native = { requests: [], restarts: 0, restart() { this.restarts++; return true; }, reply: async () => ({ text: 'Hola', detected: 'en', target: 'es' }), async request(message) { this.requests.push(message); return this.reply(message); } };
   const ai = new Ai({ settings, native, usages, hostState: host, version: '0.3.0', fetch: service.fetch });
   for (const name of IDS) await settings.setKey(AI_KEYS[name], name);
   await settings.update({ aiProvider: id });
@@ -244,6 +244,25 @@ test('checking a CLI: what it says, and whether the connection has this version'
   assert.equal(await check('gpt', { claude: false, version: '0.3.0', providers }), 'OK');
   assert.deepEqual(native.requests.at(-1), { type: 'ping', provider: 'gpt' });
   assert.equal(await check('gpt', new TranslateError('CODEX_UNSAFE')), 'CODEX_UNSAFE');
+});
+
+test('an update of the connection is seen at once, although the old host is still running', async () => {
+  for (const [old, updated] of [
+    [{ claude: true, version: '0.2.0' }, { claude: true, version: '0.3.0' }],
+    [{ claude: false, version: '0.3.0' }, { claude: true, version: '0.3.0' }],
+  ]) {
+    const { ai, native, host } = await setup('claude-cli', 'ok');
+    native.reply = async () => (native.restarts ? updated : old);
+    assert.equal(await ai.checkHost({ host: 'claude' }), 'OK');
+    assert.deepEqual([native.restarts, native.requests.length, host.state], [1, 2, 'OK']);
+  }
+  const { ai, native } = await setup('claude-cli', 'ok');
+  native.reply = async () => ({ claude: true, version: '0.2.0' });
+  assert.equal(await ai.checkHost({ host: 'claude' }), 'HOST_OUTDATED');
+  assert.equal(native.restarts, 1, 'once is enough');
+  native.restart = () => false; // busy with a translation
+  assert.equal(await ai.checkHost({ host: 'claude' }), 'HOST_OUTDATED');
+  assert.equal(native.requests.length, 3);
 });
 
 test('keys: one per provider, refused in the wrong field, never without protected storage', async () => {

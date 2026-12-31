@@ -121,7 +121,7 @@ Run the first command again if you change the Node version or move a CLI, or whe
 
 ## Update
 
-The extension checks GitHub every 5 days and shows a notice in its popup when a new version is out. You can turn this off in settings. An extension installed from a ZIP cannot replace itself, so:
+The extension checks GitHub every 2 weeks and shows a notice in its popup when a new version is out. You can turn this off in settings. An extension installed from a ZIP cannot replace itself, so:
 
 1. Download the new ZIP and replace the contents of the same folder.
 2. Click the extension's reload button at `chrome://extensions`.

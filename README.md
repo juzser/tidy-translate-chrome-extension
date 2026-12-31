@@ -67,7 +67,7 @@ Change them at `chrome://extensions/shortcuts`.
 - **The AI service you chose** (Anthropic, OpenAI, Google or DeepSeek) receives text only when you ask for AI, for every selection you translate once you turn on automatic translation with AI (off by default), or for everything you translate if you have no Google key: the text, plus up to 1,000 characters around a selection or the page title.
 - **Your API keys** stay in the extension's storage on your computer, where web pages cannot read them. Each is only sent to its own service. Chrome does not encrypt that storage.
 - **Translations are not stored.** They are gone when you close or reload the page.
-- **GitHub** is asked every 5 days whether a new version is out. The request carries nothing about you or your pages beyond what any web request shows, such as your IP address. You can turn it off in settings.
+- **GitHub** is asked every 2 weeks whether a new version is out. The request carries nothing about you or your pages beyond what any web request shows, such as your IP address. You can turn it off in settings.
 
 ## FAQ
 

@@ -17,6 +17,8 @@ export const MIN_CHARS = 500;
 /** With one of these as the answer to the request itself, the service did no work and bills nothing. In the middle of an answer it may have. */
 const UNBILLED = ['AI_BAD_KEY', 'AI_NO_CREDIT', 'AI_FORBIDDEN', 'AI_BROWSER_BLOCKED', 'AI_NO_MODEL', 'AI_RATE_LIMITED', 'AI_BAD_REQUEST'];
 
+/** What installing the connection again puts right. */
+const AFTER_INSTALL = ['HOST_OUTDATED', 'CLAUDE_NOT_FOUND', 'CODEX_NOT_FOUND'];
 const HOST_STATES = ['HOST_MISSING', 'HOST_FORBIDDEN', 'HOST_STOPPED', 'HOST_OUTDATED', 'CLAUDE_NOT_FOUND', 'CLAUDE_NOT_LOGGED_IN', 'CODEX_NOT_FOUND', 'CODEX_NOT_LOGGED_IN', 'CODEX_UNSAFE'];
 const isHostState = (code) => HOST_STATES.includes(code);
 
@@ -63,16 +65,21 @@ export class Ai {
 
   /** Asks the host whether a CLI works; also makes it start what it keeps waiting. Resolves with 'OK' or an error code. */
   async checkHost({ host }) {
-    let state;
-    try {
-      const { claude, providers = {}, version } = await this.#native.request({ type: 'ping', ...(host === 'claude' ? {} : { provider: host }) });
-      if (host === 'claude' && !claude) state = 'CLAUDE_NOT_FOUND';
-      else state = version === this.#version && (host === 'claude' || Object.hasOwn(providers, host)) ? 'OK' : 'HOST_OUTDATED';
-    } catch (error) {
-      state = error.code;
-    }
+    let state = await this.#pingHost(host);
+    // A host that was started before the user updated the connection goes on running as it was.
+    if (AFTER_INSTALL.includes(state) && this.#native.restart()) state = await this.#pingHost(host);
     await this.#hostState.set(host, state);
     return state;
+  }
+
+  async #pingHost(host) {
+    try {
+      const { claude, providers = {}, version } = await this.#native.request({ type: 'ping', ...(host === 'claude' ? {} : { provider: host }) });
+      if (host === 'claude' && !claude) return 'CLAUDE_NOT_FOUND';
+      return version === this.#version && (host === 'claude' || Object.hasOwn(providers, host)) ? 'OK' : 'HOST_OUTDATED';
+    } catch (error) {
+      return error.code;
+    }
   }
 
   /** One short real translation, for the button in the options. */

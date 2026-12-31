@@ -4,7 +4,7 @@ import { TranslateError } from '../shared/errors.js';
 
 export const REPOSITORY = 'https://github.com/juzser/tidy-translate-chrome-extension';
 const LATEST = 'https://api.github.com/repos/juzser/tidy-translate-chrome-extension/releases/latest';
-const INTERVAL_MS = 5 * 24 * 3600 * 1000;
+const INTERVAL_MS = 14 * 24 * 3600 * 1000;
 const TIMEOUT_MS = 15_000;
 
 /** `v1.2.3` -> `1.2.3`; anything else -> null. */
@@ -50,7 +50,7 @@ export class Updates {
     };
   }
 
-  /** At most one request every five days, and none when the option is off. Never fails. */
+  /** At most one request every two weeks, and none when the option is off. Never fails. */
   async scheduled() {
     if (!(await this.#settings.get()).checkUpdates || !(await this.#isManual())) return;
     const { checkedAt = 0 } = await this.#load();

@@ -99,6 +99,15 @@ export class NativeClient {
     else request.resolve(message);
   }
 
+  /** Lets the next request start the host anew, as it is installed now. False while the host is busy. */
+  restart() {
+    if (this.#pending.size > 0) return false;
+    clearTimeout(this.#idleTimer);
+    this.#port?.disconnect();
+    this.#port = null;
+    return true;
+  }
+
   /** An open port keeps the service worker and two waiting CLI processes alive. */
   #restIfIdle() {
     if (this.#pending.size > 0) return;
